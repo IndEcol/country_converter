@@ -2,6 +2,7 @@
 """country_converter - Classification converter for countries."""
 
 import argparse
+import io
 import logging
 import os
 import re
@@ -414,7 +415,6 @@ class CountryConverter:
             "obsolete",
             "GEOnumeric",
         ]
-        accepted_na_values = STR_NA_VALUES - {"NA"}
 
         def test_for_unique_names(df, data_name="passed dataframe", report_fun=log.error):
             for name_entry in must_be_unique:
@@ -426,15 +426,30 @@ class CountryConverter:
                 ret = data
                 test_for_unique_names(data)
             else:
+                data_name = data
+                # The string columns are read verbatim (the ISO2 code of
+                # Namibia is "NA", empty cells stay empty strings), all other
+                # columns use the default pandas NA values. Since pandas 3.1
+                # na_values also apply to the output of converters (GH 13302),
+                # the NA values are therefore set per column, which requires
+                # reading the header first.
+                header_data = data
+                if hasattr(data, "read"):
+                    # separate buffers, pandas < 1.2 closes binary buffers after reading
+                    content = data.read()
+                    buffer = io.BytesIO if isinstance(content, bytes) else io.StringIO
+                    header_data, data = buffer(content), buffer(content)
+                columns = pd.read_csv(header_data, sep="\t", encoding="utf-8", nrows=0).columns
                 ret = pd.read_csv(
                     data,
                     sep="\t",
                     encoding="utf-8",
                     converters=dict.fromkeys(must_be_string, str),
-                    na_values=accepted_na_values,
+                    keep_default_na=False,
+                    na_values={col: STR_NA_VALUES for col in columns if col not in must_be_string},
                 )
                 ret = ret.astype({col: "Int64" for col in ret.columns if col in must_be_int})
-                test_for_unique_names(ret, data)
+                test_for_unique_names(ret, data_name)
             return ret
 
         basic_df = data_loader(country_data)

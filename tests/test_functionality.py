@@ -1,6 +1,7 @@
 """Testing the country_converter functionality."""
 
 import collections
+import io
 import logging
 import os
 import sys
@@ -177,6 +178,156 @@ def test_special_cases():
     # issue 22 - namibia iso2 na interpreted as not a number
     assert converter("NA", to="ISO3") == "NAM"
     assert converter("NAM", to="ISO2") == "NA"
+
+
+STRING_COLUMNS = [
+    "name_short",
+    "name_official",
+    "regex",
+    "ISO2",
+    "ISO3",
+    "continent",
+    "UNregion",
+    "EXIO1",
+    "EXIO2",
+    "EXIO3",
+    "WIOD",
+]
+
+
+def test_namibia_iso2_na():
+    """ISO2 code of Namibia ("NA") must not be read as missing value (issue 22, 180)."""
+    cc = coco.CountryConverter()
+
+    namibia = cc.data[cc.data.name_short == "Namibia"]
+    assert len(namibia) == 1
+    assert namibia.ISO2.iloc[0] == "NA"
+    assert all(isinstance(pattern.pattern, str) for pattern in cc.iso2_regexes)
+
+    assert cc.convert("NA", src="ISO2", to="name_short") == "Namibia"
+    assert cc.convert("NA", src="ISO2", to="ISO3") == "NAM"
+    assert cc.convert("NA", src="ISO2", to="ISOnumeric") == 516
+    assert cc.convert(["NA", "AT"], src="ISO2", to="ISO3") == ["NAM", "AUT"]
+    assert cc.convert(["NAM", "Namibia", "516"], to="ISO2") == ["NA", "NA", "NA"]
+    assert coco.convert("NA", to="name_short") == "Namibia"
+    assert cc.pandas_convert(pd.Series(["NA", "AT", "NA"]), src="ISO2", to="ISO3").tolist() == [
+        "NAM",
+        "AUT",
+        "NAM",
+    ]
+
+
+def test_country_data_string_columns():
+    """String columns are read verbatim, without any missing values."""
+    for cc in (
+        coco.CountryConverter(),
+        coco.CountryConverter(include_obsolete=True),
+    ):
+        for col in STRING_COLUMNS:
+            assert not cc.data[col].isna().any(), f"Missing value in string column {col}"
+            assert all(isinstance(val, str) for val in cc.data[col]), f"Non string value in {col}"
+    # empty cells in non-string columns are still missing values
+    assert coco.CountryConverter().data.obsolete.isna().all()
+
+
+def _na_token_data():
+    """Additional country data with NA-like tokens in all kind of columns."""
+    header = [*STRING_COLUMNS, "ISOnumeric", "UNmember", "OECD", "EU"]
+    rows = [
+        [
+            "Natoken",
+            "Natoken land",
+            "natoken",
+            "NA",
+            "NAX",
+            "N/A",
+            "",
+            "nan",
+            "None",
+            "NULL",
+            "",
+            "NA",
+            "",
+            "NA",
+            "N/A",
+        ],
+        ["Emptyland", "Republic of Emptyland", "emptyland", "", "", "", "", "", "", "", "", "", "", "", ""],
+        [
+            "Fulland",
+            "Republic of Fulland",
+            "fulland",
+            "FU",
+            "FUL",
+            "Europe",
+            "Ocean",
+            "a",
+            "b",
+            "c",
+            "d",
+            "1",
+            "2",
+            "OECD",
+            "EU",
+        ],
+    ]
+    return "\n".join("\t".join(row) for row in [header, *rows]) + "\n"
+
+
+def _check_na_token_data(data):
+    natoken = data[data.name_short == "Natoken"].iloc[0]
+    empty = data[data.name_short == "Emptyland"].iloc[0]
+    full = data[data.name_short == "Fulland"].iloc[0]
+
+    # string columns: taken verbatim, empty cells are empty strings
+    assert natoken.ISO2 == "NA"
+    assert natoken.continent == "N/A"
+    assert natoken.UNregion == ""
+    assert natoken.EXIO1 == "nan"
+    assert natoken.EXIO2 == "None"
+    assert natoken.EXIO3 == "NULL"
+    for col in STRING_COLUMNS[3:]:
+        assert empty[col] == "", f"Empty string expected for {col}"
+
+    # all other columns: default pandas NA values, including "NA"
+    for col in ["ISOnumeric", "UNmember", "OECD", "EU"]:
+        assert pd.isna(natoken[col]), f"NA token not read as missing in {col}"
+        assert pd.isna(empty[col]), f"Empty cell not read as missing in {col}"
+    assert data.ISOnumeric.dtype == "Int64"
+    assert data.UNmember.dtype == "Int64"
+    assert full.ISOnumeric == 1
+    assert full.UNmember == 2
+    assert full.OECD == "OECD"
+
+
+def test_additional_data_na_tokens(tmp_path):
+    """NA handling of additional data given as file path or file object."""
+    content = _na_token_data()
+    data_file = tmp_path / "na_tokens.tsv"
+    data_file.write_text(content, encoding="utf-8")
+
+    from_path = coco.CountryConverter(additional_data=str(data_file))
+    _check_na_token_data(from_path.data)
+    assert from_path.convert("NAX", src="ISO3", to="ISO2") == "NA"
+    assert from_path.convert("Natoken", to="ISO2") == "NA"
+    assert from_path.convert("FUL", src="ISO3", to="ISO2") == "FU"
+
+    from_pathlib = coco.CountryConverter(additional_data=data_file)
+    assert_frame_equal(from_path.data, from_pathlib.data)
+
+    with open(data_file, encoding="utf-8") as text_handle:
+        from_text_handle = coco.CountryConverter(additional_data=text_handle)
+    assert_frame_equal(from_path.data, from_text_handle.data)
+
+    with open(data_file, "rb") as binary_handle:
+        from_binary_handle = coco.CountryConverter(additional_data=binary_handle)
+    assert_frame_equal(from_path.data, from_binary_handle.data)
+
+    from_buffer = coco.CountryConverter(additional_data=io.StringIO(content))
+    assert_frame_equal(from_path.data, from_buffer.data)
+
+    as_main_data = coco.CountryConverter(country_data=io.StringIO(content), include_obsolete=True)
+    assert len(as_main_data.data) == 3
+    _check_na_token_data(as_main_data.data)
 
 
 def test_iterable_inputs():
@@ -942,7 +1093,7 @@ def test_fifa_ioc_mapping():
 def test_logging_accessibility():
     """Test that the logging module is accessible as documented."""
     # Test that logging module is accessible
-    assert hasattr(coco, 'logging'), "coco.logging should be accessible"
+    assert hasattr(coco, "logging"), "coco.logging should be accessible"
 
     # Test that we can get the logger as documented in README
     coco_logger = coco.logging.getLogger()
