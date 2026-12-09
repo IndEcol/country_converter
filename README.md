@@ -306,7 +306,7 @@ For further information call the help by
 #### Use in Matlab
 
 Newer (tested in 2016a) versions of Matlab allow to directly call Python
-functions and libraries. This requires a Python version \>= 3.4
+functions and libraries. This requires a Python version \>= 3.10
 installed in the system path (e.g. through Anaconda).
 
 To test, try this in Matlab:
