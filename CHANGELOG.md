@@ -17,6 +17,7 @@
 - the `M49` alias for UNcode was never recognised (a `M49` column in additional data still takes precedence)
 - the "More than one regular expression match" warning is logged once per name instead of once per remaining regex
 - command line: the help text and README now state the actual default target (name_short); fixed typos in the help text; calling `coco` without arguments no longer prints an empty line after the help
+- Bulgaria adopted the euro on 2026-01-01 (EURO: 2026)
 
 ### Development
 

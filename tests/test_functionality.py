@@ -679,6 +679,15 @@ def test_EU_output():
     assert cc.convert("GB", src="regex", to="ISO2") in EU27_2007.ISO2.tolist()
 
 
+def test_EURO_output():
+    """Test euro area membership (year of euro adoption)."""
+    cc = coco.CountryConverter()
+    assert cc.convert("Croatia", to="EURO") == 2023
+    assert cc.convert("Bulgaria", to="EURO") == 2026
+    assert len(cc.EUROas("ISO3")) == 21
+    assert np.isnan(cc.convert("Romania", to="EURO"))
+
+
 def test_coe_conversion():
     """Test Council of Europe membership conversion for non-EU members."""
     cc = coco.CountryConverter()
