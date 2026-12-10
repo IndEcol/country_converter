@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.3_dev
+
+### Classifications
+
+- added IEA v2025 classification (#174)
+
+### Fixes
+
+- fixed reading the country data with pandas 3.1, where the ISO2 code of Namibia ("NA") became a missing value (#179, fixes #180)
+- logging module accessible as `coco.logging` (#171)
+
+### Development
+
+- set minimum python version to 3.10
+- added CI tests for python 3.14 and 3.15
+- require jupyterlab 4 for development (jupyterlab 3 does not install on newer Pythons)
+- `poe fulltest` now fails on test and lint errors; fixed lint issues
+
 ## 1.3.2 - 20251022
 
 ### Classifications

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """country_converter - Classification converter for countries."""
 
 import argparse
@@ -313,9 +312,9 @@ def convert(*args, **kargs):
         "only_UNmember": False,
         "include_obsolete": False,
     }
-    init.update({kk: kargs.get(kk) for kk in init.keys() if kk in kargs})
+    init.update({kk: kargs.get(kk) for kk in init if kk in kargs})
     coco = CountryConverter(**init)
-    kargs = {kk: ii for kk, ii in kargs.items() if kk not in init.keys()}
+    kargs = {kk: ii for kk, ii in kargs.items() if kk not in init}
     return coco.convert(*args, **kargs)
 
 
