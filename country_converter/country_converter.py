@@ -590,8 +590,8 @@ class CountryConverter:
                 for ind_regex, ccregex in enumerate(regexes):
                     if ccregex.search(spec_name):
                         result_list.append(self.data.loc[ind_regex, to].to_numpy()[0])
-                    if len(result_list) > 1:
-                        log.warning(f"More than one regular expression match for {spec_name}")
+                if len(result_list) > 1:
+                    log.warning(f"More than one regular expression match for {spec_name}")
 
             else:
                 _match_col = self.data[src_format].astype(str).str.replace("\\..*", "", regex=True)

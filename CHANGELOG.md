@@ -14,6 +14,7 @@
 - `convert` returns nan for missing values in integer classifications (e.g. Kosovo to UNcode, most countries to EURO) with pandas < 3, as it already did with pandas 3, instead of raising a TypeError
 - `pandas_convert` failed with a ValueError for a series with a single unique value matching several countries
 - the `M49` alias for UNcode was never recognised (a `M49` column in additional data still takes precedence)
+- the "More than one regular expression match" warning is logged once per name instead of once per remaining regex
 
 ### Development
 

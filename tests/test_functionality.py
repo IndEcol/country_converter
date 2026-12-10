@@ -623,6 +623,15 @@ def test_regex_warnings(caplog):
     assert "not found in regex" in caplog.text
 
 
+def test_multiple_match_warning_once(caplog):
+    """The multiple match warning is logged once per name."""
+    cc = coco.CountryConverter()
+    with caplog.at_level(logging.WARNING, logger="country_converter"):
+        assert cc.convert("Austria Germany", to="ISO3") == ["AUT", "DEU"]
+    msgs = [r.getMessage() for r in caplog.records]
+    assert msgs.count("More than one regular expression match for Austria Germany") == 1
+
+
 def test_cli_output(capsys):
     """Test command line interface output formatting."""
     inp_list = ["a", "b"]
