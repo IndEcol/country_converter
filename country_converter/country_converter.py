@@ -812,7 +812,7 @@ class CountryConverter:
         alt_valid_names = {
             "name_short": ["short", "short_name", "name", "names"],
             "name_official": ["official", "long_name", "long"],
-            "UNcode": ["un", "unnumeric", "M49"],
+            "UNcode": ["un", "unnumeric"],
             "ISOnumeric": ["isocode", "baci", "unido"],
             "FAOcode": ["fao", "faonumeric"],
             "EXIO3": ["exio_hybrid_3", "exio_hybrid_3_cons"],
@@ -821,6 +821,10 @@ class CountryConverter:
         for item in alt_valid_names.items():
             if para.lower() in item[1]:
                 para = item[0]
+
+        # M49 is the UN code, unless there is a M49 column (e.g. in additional data)
+        if para.lower() == "m49" and "m49" not in lower_case_valid_class:
+            para = "UNcode"
 
         try:
             validated_para = self.valid_class[lower_case_valid_class.index(para.lower())]

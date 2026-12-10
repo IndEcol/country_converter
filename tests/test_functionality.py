@@ -799,6 +799,27 @@ def test_missing_value_in_integer_column():
         coco.CountryConverter(additional_data=add_data).convert("XLD", to="listcol")
 
 
+def test_M49_alias():
+    """M49 is an alias for the UN code, but does not hide a M49 column."""
+    cc = coco.CountryConverter()
+    assert cc.convert("Austria", to="M49") == cc.convert("Austria", to="UNcode") == 40
+    assert cc.convert("Austria", to="m49") == 40
+    assert cc.convert("40", src="M49", to="ISO3") == "AUT"
+
+    add_data = pd.DataFrame.from_dict(
+        {
+            "name_short": ["Xland"],
+            "name_official": ["Republic of Xland"],
+            "regex": ["xland"],
+            "ISO2": ["XL"],
+            "ISO3": ["XLD"],
+            "M49": ["own"],
+        }
+    )
+    cc_add = coco.CountryConverter(additional_data=add_data)
+    assert cc_add.convert("Xland", to="M49") == "own"
+
+
 def test_ISO_number_codes():
     """Test ISO 3166 numeric."""
     cc = coco.CountryConverter()

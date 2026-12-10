@@ -13,6 +13,7 @@
 - fixed `get_correspondence_dict` (and the `coco UN`/`coco OECD` command line calls) for numeric classifications (UN, EURO, OECD with pandas 3) given as classA
 - `convert` returns nan for missing values in integer classifications (e.g. Kosovo to UNcode, most countries to EURO) with pandas < 3, as it already did with pandas 3, instead of raising a TypeError
 - `pandas_convert` failed with a ValueError for a series with a single unique value matching several countries
+- the `M49` alias for UNcode was never recognised (a `M49` column in additional data still takes precedence)
 
 ### Development
 
