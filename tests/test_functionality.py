@@ -779,6 +779,26 @@ def test_full_cli(capsys):
     sys.argv = _sysargv
 
 
+def test_missing_value_in_integer_column():
+    """Missing values in integer columns give nan (raised TypeError with pandas < 3)."""
+    cc = coco.CountryConverter()
+    for name, to in [("Kosovo", "UNcode"), ("XK", "UNcode"), ("AQ", "EURO"), ("China", "OECD")]:
+        res = cc.convert(name, to=to)
+        assert isinstance(res, float)
+        assert np.isnan(res)
+    res = cc.convert(["Kosovo", "Austria"], to="UNcode")
+    assert np.isnan(res[0])
+    assert res[1] == 40
+
+    # other values which can not be converted to int still raise
+    add_data = pd.DataFrame(
+        {"name_short": ["Xland"], "name_official": ["Xland"], "regex": ["xland"], "ISO2": ["XL"], "ISO3": ["XLD"]}
+    )
+    add_data["listcol"] = [[1, 2]]
+    with pytest.raises(TypeError):
+        coco.CountryConverter(additional_data=add_data).convert("XLD", to="listcol")
+
+
 def test_ISO_number_codes():
     """Test ISO 3166 numeric."""
     cc = coco.CountryConverter()

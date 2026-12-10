@@ -8,6 +8,7 @@ import re
 import sys
 from collections import OrderedDict
 
+import numpy as np
 import pandas as pd
 from pandas._libs.parsers import STR_NA_VALUES
 
@@ -621,6 +622,12 @@ class CountryConverter:
                         conv_etr = int(etr)
                     except ValueError:
                         conv_etr = etr
+                    except TypeError:
+                        # missing value in a nullable integer column (pd.NA
+                        # with pandas < 3), return nan as for float columns
+                        if not (pd.api.types.is_scalar(etr) and pd.isna(etr)):
+                            raise
+                        conv_etr = np.float64("nan")
                     outlist[ind_names].append(conv_etr)
 
                 if len(outlist[ind_names]) == 1 and enforce_list is False:
