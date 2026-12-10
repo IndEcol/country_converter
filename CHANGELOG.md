@@ -22,6 +22,7 @@
 - added CI tests for python 3.14 and 3.15
 - require jupyterlab 4 for development (jupyterlab 3 does not install on newer Pythons)
 - `poe fulltest` now fails on test and lint errors; fixed lint issues
+- license given as SPDX expression (`GPL-3.0-only`) in `pyproject.toml`, as the license table is deprecated in setuptools; removed the obsolete `setup.py`
 
 ## 1.3.2 - 20251022
 
