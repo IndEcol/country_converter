@@ -995,6 +995,19 @@ def test_pandas_convert_options():
     assert_series_equal(convert_exclude_prefix, pandas_exclude_prefix)
 
 
+def test_pandas_convert_single_unique_value():
+    """A series with only one (multiple matching) unique value."""
+    cc = coco.CountryConverter()
+    res = cc.pandas_convert(pd.Series(["Austria Germany"] * 3), to="ISO3")
+    assert res.tolist() == [["AUT", "DEU"]] * 3
+    res = cc.pandas_convert(pd.Series(["Austria Germany"] * 2), to="ISO3", enforce_list=True)
+    assert res.tolist() == [["AUT", "DEU"]] * 2
+    assert cc.pandas_convert(pd.Series(["Austria"] * 2), to="ISO3").tolist() == ["AUT"] * 2
+    assert cc.pandas_convert(pd.Series(["Austria"] * 2), to="ISO3", enforce_list=True).tolist() == [["AUT"]] * 2
+    assert cc.pandas_convert(pd.Series(["xyz"] * 2), to="ISO3").tolist() == ["not found"] * 2
+    assert cc.pandas_convert(pd.Series(["Austria"]), to="UNcode").tolist() == [40]
+
+
 def test_CC41_output():
     """Test CC41 classification outputs."""
     cc = coco.CountryConverter()

@@ -703,18 +703,21 @@ class CountryConverter:
         # Get the unique values for mapping.
         s_unique = series.unique()
 
+        converted = self.convert(
+            names=s_unique,
+            src=src,
+            to=to,
+            not_found=not_found,
+            enforce_list=enforce_list,
+            exclude_prefix=exclude_prefix,
+        )
+        # convert unpacks the result for a single name - wrap it again,
+        # otherwise a multiple match (list) does not fit the index
+        if len(s_unique) == 1 and not enforce_list:
+            converted = [converted]
+
         # Create a correspondence dictionary
-        mapping = pd.Series(
-            self.convert(
-                names=s_unique,
-                src=src,
-                to=to,
-                not_found=not_found,
-                enforce_list=enforce_list,
-                exclude_prefix=exclude_prefix,
-            ),
-            index=s_unique,
-        ).to_dict()
+        mapping = pd.Series(converted, index=s_unique).to_dict()
 
         return series.map(mapping).fillna(series if not_found is None else not_found)
 
