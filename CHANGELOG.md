@@ -8,6 +8,7 @@
 
 ### Fixes
 
+- the ISO 3166 short name "Congo (the)" now matches CG (fixes #166)
 - fixed reading the country data with pandas 3.1, where the ISO2 code of Namibia ("NA") became a missing value (#179, fixes #180)
 - logging module accessible as `coco.logging` (#171)
 
