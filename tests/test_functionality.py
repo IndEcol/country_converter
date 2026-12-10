@@ -160,6 +160,14 @@ def test_UNmember():
     assert len(cc.data) == 193
 
 
+def test_UNregion():
+    """Test UN M49 sub-regions."""
+    cc = coco.CountryConverter()
+    assert cc.convert("Nauru", to="UNregion") == "Micronesia"
+    assert cc.convert("Tuvalu", to="UNregion") == "Polynesia"
+    assert cc.convert("Germany", to="UNregion") == "Western Europe"
+
+
 def test_obsolete():
     """Test inclusion of obsolete countries."""
     cc = coco.CountryConverter()
