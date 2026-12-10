@@ -19,6 +19,7 @@
 - command line: the help text and README now state the actual default target (name_short); fixed typos in the help text; calling `coco` without arguments no longer prints an empty line after the help
 - Bulgaria adopted the euro on 2026-01-01 (EURO: 2026)
 - GWcode: Czechia 316, Vietnam 816 and Yemen 678 instead of the codes of the predecessor states (Czechoslovakia, Republic of Vietnam, Yemen People's Republic)
+- FIFA: Equatorial Guinea EQG (was EDQ), Barbados BRB and Sudan SDN (were the IOC codes BAR and SUD)
 
 ### Development
 

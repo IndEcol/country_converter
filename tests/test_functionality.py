@@ -1139,13 +1139,14 @@ def test_fifa_ioc_mapping():
     # Known differences between IOC and FIFA codes
     ioc_to_fifa_differences = {
         "ANT": "ATG",  # Antigua and Barbuda
+        "BAR": "BRB",  # Barbados
         "BRN": "BHR",  # Bahrain
         "BIZ": "BLZ",  # Belize
         "BUR": "BFA",  # Burkina Faso
         "IVB": "VGB",  # British Virgin Islands
         "CAF": "CTA",  # Central African Republic
         "ESA": "SLV",  # El Salvador
-        "GEQ": "EDQ",  # Equatorial Guinea
+        "GEQ": "EQG",  # Equatorial Guinea
         "GBS": "GNB",  # Guinea-Bissau
         "INA": "IDN",  # Indonesia
         "IRI": "IRN",  # Iran
@@ -1155,6 +1156,7 @@ def test_fifa_ioc_mapping():
         "MGL": "MNG",  # Mongolia
         "NGR": "NGA",  # Nigeria
         "SLO": "SVN",  # Slovenia
+        "SUD": "SDN",  # Sudan
         "TTO": "TRI",  # Trinidad and Tobago
         "GBR": "ENG",  # UK uses England code in FIFA
         "ISV": "VIR",  # US Virgin Islands
