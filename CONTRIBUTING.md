@@ -29,7 +29,7 @@ across a country name which currently is not matched by the regular
 expressions included in country_converter/country_data.tsv add or modify
 the regular expression for this country in the column "regex". For a
 good introduction in the used regular expression syntax see
-<https://docs.python.org/3.8/library/re.html> . In particular, make use
+<https://docs.python.org/3/library/re.html> . In particular, make use
 of the or symbol "\|" to include multiple regular expressions for one
 country. See the entry for "Czech Republic" for a relatively simple
 example, "Republic of the Congo" for a more advanced case. IMPORTANT:
@@ -44,15 +44,15 @@ can simply add them as new columns in
 country_converter/country_data.tsv. For fixed country classifications
 (as for example the "continent") just add a new column with the
 corresponding name. For a classification which changes over time (as for
-example "OECD") make an new column and provide the year at which the
+example "OECD") make a new column and provide the year at which the
 country obtained its membership. New properties are added automatically
 to the CountryConverter class for all columns in this file. New
-classifications must also be added to the README.rst at the section
+classifications must also be added to the README.md at the section
 "Classification schemes"
 
 If you need to parse some data to extract the classification codes, see
 the example script for parsing the Global Burden of Diseases here:
-<https://gist.github.com/IndEcol/dc3583a4674a39def0d4611c095eb788>
+<https://gist.github.com/konstantinstadler/dc3583a4674a39def0d4611c095eb788>
 
 ## Changing the code base
 
@@ -60,7 +60,7 @@ If you plan any changes to the source code of this repo, please first
 discuss the change you wish to make by filing an issue (labelled
 Enhancement or Bug) before making a change. All code contributions must
 be provided as pull requests connected to a filed issue. Use numpy style
-[docstrings](https://github.com/numpy/numpy/blob/master/doc/HOWTO_DOCUMENT.rst.txt)
+[docstrings](https://numpydoc.readthedocs.io/en/latest/format.html)
 and follow the [pep8](https://www.python.org/dev/peps/pep-0008/) style guide.
 Passing the linter and test suite is required before merging a pull request.
 Since coco is already used in research projects, please aim to keep compatibility
@@ -100,7 +100,7 @@ found in various databases.
 These tests check
 
 1.  Do the short names uniquely match the regular expression?
-2.  Do the official name uniquely match the regular expression?
+2.  Does the official name uniquely match the regular expression?
 3.  Do the alternative names tested so far still uniquely match the
     standard names?
 
