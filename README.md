@@ -232,14 +232,15 @@ Minimal example:
 
     coco Cyprus DE Denmark Estonia 4 'United Kingdom' AUT
 
-Converts the given names to ISO3 codes based on matching the input to
-ISO2, ISO3, ISOnumeric or regular expression matching. The list of names
+Converts the given names to the standard short names (name_short) based
+on matching the input to ISO2, ISO3, ISOnumeric or regular expression
+matching. The list of names
 must be separated by spaces, country names consisting of multiple words
 must be put in quotes ('').
 
 The input classification can be specified with '--src' or '-s' (or will
 be determined automatically), the target classification with '--to' or
-'-t'.
+'-t' (e.g. -t ISO3 for ISO3 codes).
 
 The default output is a space separated list, this can be changed by
 passing a separator by '--output_sep' or '-o' (e.g -o '\|').
@@ -276,7 +277,7 @@ Thus:
 results in "not found". The search, however, can be extended to recently
 dissolved countries by:
 
-    coco "Netherlands Antilles" -i
+    coco "Netherlands Antilles" -i -t ISO3
 
 which results in 'ANT'.
 

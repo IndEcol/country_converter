@@ -7,7 +7,7 @@ name = "country_converter"
 authors = [
     {name = "Konstantin Stadler", email = "konstantin.stadler@ntnu.no"},
 ]
-description = "The country converter (coco) - a Python package for converting country names between different classifications schemes"
+description = "The country converter (coco) - a Python package for converting country names between different classification schemes"
 readme = "README.md"
 keywords = ["country", "ISO 3166"]
 version = "1.3.3.dev0"

@@ -873,11 +873,11 @@ def _parse_arg(valid_classifications):
         description=(
             "The country converter (coco): a Python package for "
             "converting country names between "
-            "different classifications schemes. "
+            "different classification schemes. "
             f"Version: {__version__}"
         ),
         prog="coco",
-        usage=("%(prog)s names --src --to]"),
+        usage="%(prog)s names [--src SRC] [--to TO]",
     )
 
     parser.add_argument(
@@ -885,7 +885,7 @@ def _parse_arg(valid_classifications):
         help=(
             "List of countries to convert "
             "(space separated, country names consisting of "
-            "multiple words must be put in quotation marks)."
+            "multiple words must be put in quotation marks). "
             "Possible classifications: "
             + ", ".join(valid_classifications)
             + '; NB: "long", "official" and "short" are '
@@ -907,12 +907,12 @@ def _parse_arg(valid_classifications):
         "--source",
         "-f",
         "--from",
-        help=("Classification of the names given, (default: inferred from names)"),
+        help="Classification of the names given (default: inferred from names)",
     )
     parser.add_argument(
         "-t",
         "--to",
-        help=('Required classification of the passed names(default: "ISO3"'),
+        help='Required classification of the passed names (default: "name_short")',
     )
     parser.add_argument(
         "-o",
@@ -942,11 +942,11 @@ def _parse_arg(valid_classifications):
         "-a",
         "--additional_data",
         help=(
-            "Data file with additional country data"
-            "(Same format as the original data file - "
+            "Data file with additional country data "
+            "(same format as the original data file - "
             "utf-8 encoded tab separated data, same "
             "column headers as in the general country "
-            "data file; default: not found)"
+            "data file)"
         ),
     )
 
@@ -973,6 +973,8 @@ def cli_output(conv_names, sep):
 def main():
     """Use for command line call."""
     args = _parse_arg(CountryConverter().valid_class)
+    if not args.names:
+        sys.exit()
 
     args.output_sep = args.output_sep or " "
     args.src = args.src or None

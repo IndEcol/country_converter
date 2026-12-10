@@ -750,16 +750,20 @@ def test_parser():
 
 def test_full_cli(capsys):
     """Test complete command line interface functionality."""
+    _sysargv = sys.argv.copy()
+
     # help
+    sys.argv = ["coco"]
     with pytest.raises(SystemExit) as e_sys:
         coco.main()
     out, _ = capsys.readouterr()
     assert "usage" in out
     assert "names" in out
+    assert '(default: "name_short")' in " ".join(out.split())
+    assert out.endswith("\n") and not out.endswith("\n\n")
     assert e_sys.type is SystemExit
 
     # country conversion
-    _sysargv = sys.argv.copy()
     sys.argv = ["coco", "AT"]
     with pytest.raises(SystemExit) as e_sys:
         coco.main()
