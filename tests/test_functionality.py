@@ -696,6 +696,18 @@ def test_EURO_output():
     assert np.isnan(cc.convert("Romania", to="EURO"))
 
 
+def test_Schengen_output():
+    """Test Schengen area membership (29 countries since 2025)."""
+    cc = coco.CountryConverter()
+    schengen = cc.Schengenas("ISO3").ISO3.tolist()
+    assert len(schengen) == 29
+    for member in ["HRV", "BGR", "ROU", "CHE", "ISL"]:
+        assert member in schengen
+    # Danish territories outside the Schengen area, Cyprus not yet a member
+    for non_member in ["FRO", "GRL", "CYP", "IRL"]:
+        assert non_member not in schengen
+
+
 def test_coe_conversion():
     """Test Council of Europe membership conversion for non-EU members."""
     cc = coco.CountryConverter()

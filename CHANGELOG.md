@@ -21,6 +21,7 @@
 - GWcode: Czechia 316, Vietnam 816 and Yemen 678 instead of the codes of the predecessor states (Czechoslovakia, Republic of Vietnam, Yemen People's Republic)
 - FIFA: Equatorial Guinea EQG (was EDQ), Barbados BRB and Sudan SDN (were the IOC codes BAR and SUD)
 - UNregion: Nauru is in Micronesia (was Polynesia), as in UN M49
+- Schengen: added Croatia (member since 2023), Bulgaria and Romania (members since 2025), removed the Faroe Islands and Greenland (not part of the Schengen area)
 
 ### Development
 
