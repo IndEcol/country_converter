@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.3_dev
 
 ### Classifications
 
@@ -14,6 +14,7 @@
 ### Development
 
 - set minimum python version to 3.10
+- added CI tests for python 3.14 and 3.15
 - require jupyterlab 4 for development (jupyterlab 3 does not install on newer Pythons)
 - `poe fulltest` now fails on test and lint errors; fixed lint issues
 
