@@ -407,6 +407,24 @@ def test_get_correspondence_dict_numeric_replace():
     assert len(corr_num["WW"]) == 6
 
 
+def test_get_correspondence_dict_numeric_class_a():
+    """Numeric classifications (membership years) work as classA.
+
+    This failed for Int64 columns (UN, EURO) on all pandas versions and
+    for float columns (OECD) with pandas >= 3.
+    """
+    cc = coco.CountryConverter()
+    for classA, member in [("UN", "AUT"), ("EURO", "AUT"), ("OECD", "JPN")]:
+        corr = cc.get_correspondence_dict(classA, "ISO3")
+        assert list(corr) == [classA]
+        assert member in corr[classA]
+    assert "CHN" not in cc.get_correspondence_dict("OECD", "ISO3")["OECD"]
+    assert sorted(cc.get_correspondence_dict("EURO", "ISO3")["EURO"]) == sorted(cc.EUROas("ISO3")["ISO3"])
+
+    # numeric classB is unchanged
+    assert cc.get_correspondence_dict("ISO3", "OECD")["JPN"] == ["OECD"]
+
+
 def test_build_agg_conc_custom():
     """Test building aggregation concordance with custom data.
 
@@ -605,6 +623,15 @@ def test_regex_warnings(caplog):
     assert "not found in regex" in caplog.text
 
 
+def test_multiple_match_warning_once(caplog):
+    """The multiple match warning is logged once per name."""
+    cc = coco.CountryConverter()
+    with caplog.at_level(logging.WARNING, logger="country_converter"):
+        assert cc.convert("Austria Germany", to="ISO3") == ["AUT", "DEU"]
+    msgs = [r.getMessage() for r in caplog.records]
+    assert msgs.count("More than one regular expression match for Austria Germany") == 1
+
+
 def test_cli_output(capsys):
     """Test command line interface output formatting."""
     inp_list = ["a", "b"]
@@ -723,16 +750,20 @@ def test_parser():
 
 def test_full_cli(capsys):
     """Test complete command line interface functionality."""
+    _sysargv = sys.argv.copy()
+
     # help
+    sys.argv = ["coco"]
     with pytest.raises(SystemExit) as e_sys:
         coco.main()
     out, _ = capsys.readouterr()
     assert "usage" in out
     assert "names" in out
+    assert '(default: "name_short")' in " ".join(out.split())
+    assert out.endswith("\n") and not out.endswith("\n\n")
     assert e_sys.type is SystemExit
 
     # country conversion
-    _sysargv = sys.argv.copy()
     sys.argv = ["coco", "AT"]
     with pytest.raises(SystemExit) as e_sys:
         coco.main()
@@ -748,7 +779,58 @@ def test_full_cli(capsys):
     assert "AT" in out
     assert "WW" in out
     assert e_sys.type is SystemExit
+
+    # numeric classifications
+    for classification in ["UN", "OECD"]:
+        sys.argv = ["coco", classification, "-t", "ISO3"]
+        with pytest.raises(SystemExit) as e_sys:
+            coco.main()
+        out, _ = capsys.readouterr()
+        assert "AUT" in out
+        assert e_sys.type is SystemExit
+    assert "CHN" not in out
     sys.argv = _sysargv
+
+
+def test_missing_value_in_integer_column():
+    """Missing values in integer columns give nan (raised TypeError with pandas < 3)."""
+    cc = coco.CountryConverter()
+    for name, to in [("Kosovo", "UNcode"), ("XK", "UNcode"), ("AQ", "EURO"), ("China", "OECD")]:
+        res = cc.convert(name, to=to)
+        assert isinstance(res, float)
+        assert np.isnan(res)
+    res = cc.convert(["Kosovo", "Austria"], to="UNcode")
+    assert np.isnan(res[0])
+    assert res[1] == 40
+
+    # other values which can not be converted to int still raise
+    add_data = pd.DataFrame(
+        {"name_short": ["Xland"], "name_official": ["Xland"], "regex": ["xland"], "ISO2": ["XL"], "ISO3": ["XLD"]}
+    )
+    add_data["listcol"] = [[1, 2]]
+    with pytest.raises(TypeError):
+        coco.CountryConverter(additional_data=add_data).convert("XLD", to="listcol")
+
+
+def test_M49_alias():
+    """M49 is an alias for the UN code, but does not hide a M49 column."""
+    cc = coco.CountryConverter()
+    assert cc.convert("Austria", to="M49") == cc.convert("Austria", to="UNcode") == 40
+    assert cc.convert("Austria", to="m49") == 40
+    assert cc.convert("40", src="M49", to="ISO3") == "AUT"
+
+    add_data = pd.DataFrame.from_dict(
+        {
+            "name_short": ["Xland"],
+            "name_official": ["Republic of Xland"],
+            "regex": ["xland"],
+            "ISO2": ["XL"],
+            "ISO3": ["XLD"],
+            "M49": ["own"],
+        }
+    )
+    cc_add = coco.CountryConverter(additional_data=add_data)
+    assert cc_add.convert("Xland", to="M49") == "own"
 
 
 def test_ISO_number_codes():
@@ -945,6 +1027,19 @@ def test_pandas_convert_options():
 
     # Check that the Series are equal
     assert_series_equal(convert_exclude_prefix, pandas_exclude_prefix)
+
+
+def test_pandas_convert_single_unique_value():
+    """A series with only one (multiple matching) unique value."""
+    cc = coco.CountryConverter()
+    res = cc.pandas_convert(pd.Series(["Austria Germany"] * 3), to="ISO3")
+    assert res.tolist() == [["AUT", "DEU"]] * 3
+    res = cc.pandas_convert(pd.Series(["Austria Germany"] * 2), to="ISO3", enforce_list=True)
+    assert res.tolist() == [["AUT", "DEU"]] * 2
+    assert cc.pandas_convert(pd.Series(["Austria"] * 2), to="ISO3").tolist() == ["AUT"] * 2
+    assert cc.pandas_convert(pd.Series(["Austria"] * 2), to="ISO3", enforce_list=True).tolist() == [["AUT"]] * 2
+    assert cc.pandas_convert(pd.Series(["xyz"] * 2), to="ISO3").tolist() == ["not found"] * 2
+    assert cc.pandas_convert(pd.Series(["Austria"]), to="UNcode").tolist() == [40]
 
 
 def test_CC41_output():

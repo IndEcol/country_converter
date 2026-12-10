@@ -1,8 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0",
-            "wheel",
-            "build"
-            ]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,18 +7,18 @@ name = "country_converter"
 authors = [
     {name = "Konstantin Stadler", email = "konstantin.stadler@ntnu.no"},
 ]
-description = "The country converter (coco) - a Python package for converting country names between different classifications schemes"
+description = "The country converter (coco) - a Python package for converting country names between different classification schemes"
 readme = "README.md"
 keywords = ["country", "ISO 3166"]
 version = "1.3.3.dev0"
-license = {text = "GNU General Public License v3 (GPLv3)"}
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: End Users/Desktop",
     "Intended Audience :: Developers",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3 :: Only",

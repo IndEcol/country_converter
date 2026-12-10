@@ -8,6 +8,7 @@ import re
 import sys
 from collections import OrderedDict
 
+import numpy as np
 import pandas as pd
 from pandas._libs.parsers import STR_NA_VALUES
 
@@ -105,8 +106,6 @@ def agg_conc(
         if type(agg) is str:
             agg = coco.get_correspondence_dict(original_countries_class, agg)
         for country in original_countries:
-            # if country=='US':
-            # import ipdb; ipdb.set_trace()
             if correspond.get(country) is None:
                 try:
                     entry = agg[country]
@@ -173,7 +172,7 @@ def match(
 
     not_found : str, optional
         Fill in value for not found entries. If None, keep the input value
-        (default: 'not found')
+        (default: 'not_found')
 
     enforce_sublist : boolean, optional
         If True, all entries in both list are list.
@@ -278,7 +277,7 @@ def convert(*args, **kargs):
 
     to : str, optional
         Output classification (valid str for an index of the
-        country data file), default: name_short
+        country data file), default: ISO3
 
     enforce_list : boolean, optional
         If True, enforces the output to be list (if only one name was passed)
@@ -522,7 +521,7 @@ class CountryConverter:
 
         src : str, optional
             Source classification. If None (default), each passed name is
-            checked if it is a number (assuming UNnumeric) or 2 (ISO2) or
+            checked if it is a number (assuming ISOnumeric) or 2 (ISO2) or
             3 (ISO3) characters long; for longer names 'regex' is assumed.
 
         to : str, optional
@@ -578,10 +577,8 @@ class CountryConverter:
             else:
                 src_format = self._validate_input_para(src, self.data.columns.tolist())
 
-            # if src_format.lower() == "regex":
             if src_format.lower() in ["regex", "iso2"]:
                 result_list = []
-                # for ind_regex, ccregex in enumerate(self.regexes):
                 if src_format.lower() == "iso2":
                     regexes = self.iso2_regexes
                 elif src_format.lower() == "regex":
@@ -589,8 +586,8 @@ class CountryConverter:
                 for ind_regex, ccregex in enumerate(regexes):
                     if ccregex.search(spec_name):
                         result_list.append(self.data.loc[ind_regex, to].to_numpy()[0])
-                    if len(result_list) > 1:
-                        log.warning(f"More than one regular expression match for {spec_name}")
+                if len(result_list) > 1:
+                    log.warning(f"More than one regular expression match for {spec_name}")
 
             else:
                 _match_col = self.data[src_format].astype(str).str.replace("\\..*", "", regex=True)
@@ -621,6 +618,12 @@ class CountryConverter:
                         conv_etr = int(etr)
                     except ValueError:
                         conv_etr = etr
+                    except TypeError:
+                        # missing value in a nullable integer column (pd.NA
+                        # with pandas < 3), return nan as for float columns
+                        if not (pd.api.types.is_scalar(etr) and pd.isna(etr)):
+                            raise
+                        conv_etr = np.float64("nan")
                     outlist[ind_names].append(conv_etr)
 
                 if len(outlist[ind_names]) == 1 and enforce_list is False:
@@ -650,13 +653,13 @@ class CountryConverter:
 
         Parameters
         ----------
-        series : str or list like
+        series : pandas.Series
             Countries in 'src' classification to convert
             to 'to' classification.
 
         src : str, optional
             Source classification. If None (default), each passed name is
-            checked if it is a number (assuming UNnumeric) or 2 (ISO2) or
+            checked if it is a number (assuming ISOnumeric) or 2 (ISO2) or
             3 (ISO3) characters long; for longer names 'regex' is assumed.
 
         to : str, optional
@@ -696,18 +699,21 @@ class CountryConverter:
         # Get the unique values for mapping.
         s_unique = series.unique()
 
+        converted = self.convert(
+            names=s_unique,
+            src=src,
+            to=to,
+            not_found=not_found,
+            enforce_list=enforce_list,
+            exclude_prefix=exclude_prefix,
+        )
+        # convert unpacks the result for a single name - wrap it again,
+        # otherwise a multiple match (list) does not fit the index
+        if len(s_unique) == 1 and not enforce_list:
+            converted = [converted]
+
         # Create a correspondence dictionary
-        mapping = pd.Series(
-            self.convert(
-                names=s_unique,
-                src=src,
-                to=to,
-                not_found=not_found,
-                enforce_list=enforce_list,
-                exclude_prefix=exclude_prefix,
-            ),
-            index=s_unique,
-        ).to_dict()
+        mapping = pd.Series(converted, index=s_unique).to_dict()
 
         return series.map(mapping).fillna(series if not_found is None else not_found)
 
@@ -775,6 +781,8 @@ class CountryConverter:
                 df_corr.loc[~df_corr[classB].isna(), classB] = classB
                 df_corr.loc[df_corr[classB].isna(), classB] = None
             if df_corr[classA].dtype.kind in "bifc":
+                # numeric (e.g. Int64) columns can not hold the column name
+                df_corr[classA] = df_corr[classA].astype("object")
                 df_corr.loc[~df_corr[classA].isna(), classA] = classA
                 df_corr.loc[df_corr[classA].isna(), classA] = None
 
@@ -800,7 +808,7 @@ class CountryConverter:
         alt_valid_names = {
             "name_short": ["short", "short_name", "name", "names"],
             "name_official": ["official", "long_name", "long"],
-            "UNcode": ["un", "unnumeric", "M49"],
+            "UNcode": ["un", "unnumeric"],
             "ISOnumeric": ["isocode", "baci", "unido"],
             "FAOcode": ["fao", "faonumeric"],
             "EXIO3": ["exio_hybrid_3", "exio_hybrid_3_cons"],
@@ -809,6 +817,10 @@ class CountryConverter:
         for item in alt_valid_names.items():
             if para.lower() in item[1]:
                 para = item[0]
+
+        # M49 is the UN code, unless there is a M49 column (e.g. in additional data)
+        if para.lower() == "m49" and "m49" not in lower_case_valid_class:
+            para = "UNcode"
 
         try:
             validated_para = self.valid_class[lower_case_valid_class.index(para.lower())]
@@ -857,11 +869,11 @@ def _parse_arg(valid_classifications):
         description=(
             "The country converter (coco): a Python package for "
             "converting country names between "
-            "different classifications schemes. "
+            "different classification schemes. "
             f"Version: {__version__}"
         ),
         prog="coco",
-        usage=("%(prog)s names --src --to]"),
+        usage="%(prog)s names [--src SRC] [--to TO]",
     )
 
     parser.add_argument(
@@ -869,7 +881,7 @@ def _parse_arg(valid_classifications):
         help=(
             "List of countries to convert "
             "(space separated, country names consisting of "
-            "multiple words must be put in quotation marks)."
+            "multiple words must be put in quotation marks). "
             "Possible classifications: "
             + ", ".join(valid_classifications)
             + '; NB: "long", "official" and "short" are '
@@ -891,12 +903,12 @@ def _parse_arg(valid_classifications):
         "--source",
         "-f",
         "--from",
-        help=("Classification of the names given, (default: inferred from names)"),
+        help="Classification of the names given (default: inferred from names)",
     )
     parser.add_argument(
         "-t",
         "--to",
-        help=('Required classification of the passed names(default: "ISO3"'),
+        help='Required classification of the passed names (default: "name_short")',
     )
     parser.add_argument(
         "-o",
@@ -926,11 +938,11 @@ def _parse_arg(valid_classifications):
         "-a",
         "--additional_data",
         help=(
-            "Data file with additional country data"
-            "(Same format as the original data file - "
+            "Data file with additional country data "
+            "(same format as the original data file - "
             "utf-8 encoded tab separated data, same "
             "column headers as in the general country "
-            "data file; default: not found)"
+            "data file)"
         ),
     )
 
@@ -957,6 +969,8 @@ def cli_output(conv_names, sep):
 def main():
     """Use for command line call."""
     args = _parse_arg(CountryConverter().valid_class)
+    if not args.names:
+        sys.exit()
 
     args.output_sep = args.output_sep or " "
     args.src = args.src or None
@@ -990,13 +1004,3 @@ def main():
 
     cli_output(converted_names, args.output_sep)
     sys.exit()
-
-
-# if __name__ == "__main__":  # pragma: no cover
-#     try:
-#         # main()
-#         coco = CountryConverter()
-#         coco.data
-#     except Exception as excep:
-#         log.exception(excep)
-#         raise

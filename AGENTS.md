@@ -66,11 +66,8 @@ poe fulltest
 poe build
 ```
 
-### Legacy commands (still available)
+### Without uv or poe
 ```bash
-# Format and test everything
-./format_and_test.sh
-
 # Manual formatting
 ruff format .
 ruff check . --fix
@@ -98,7 +95,7 @@ Test files are located in `tests/` directory with specific regex test files for 
 - The core data is stored in `country_data.tsv` - any new classification can be added as a column
 - Regular expressions in the data file must not break existing matches
 - The package maintains backward compatibility as it's used in research projects
-- Code style follows black formatting and ruff linting
+- Code style follows ruff formatting and ruff linting
 - All new country classifications must be documented in README.md
 
 ## Data Structure
