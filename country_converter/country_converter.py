@@ -775,6 +775,8 @@ class CountryConverter:
                 df_corr.loc[~df_corr[classB].isna(), classB] = classB
                 df_corr.loc[df_corr[classB].isna(), classB] = None
             if df_corr[classA].dtype.kind in "bifc":
+                # numeric (e.g. Int64) columns can not hold the column name
+                df_corr[classA] = df_corr[classA].astype("object")
                 df_corr.loc[~df_corr[classA].isna(), classA] = classA
                 df_corr.loc[df_corr[classA].isna(), classA] = None
 

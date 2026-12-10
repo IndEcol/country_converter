@@ -407,6 +407,24 @@ def test_get_correspondence_dict_numeric_replace():
     assert len(corr_num["WW"]) == 6
 
 
+def test_get_correspondence_dict_numeric_class_a():
+    """Numeric classifications (membership years) work as classA.
+
+    This failed for Int64 columns (UN, EURO) on all pandas versions and
+    for float columns (OECD) with pandas >= 3.
+    """
+    cc = coco.CountryConverter()
+    for classA, member in [("UN", "AUT"), ("EURO", "AUT"), ("OECD", "JPN")]:
+        corr = cc.get_correspondence_dict(classA, "ISO3")
+        assert list(corr) == [classA]
+        assert member in corr[classA]
+    assert "CHN" not in cc.get_correspondence_dict("OECD", "ISO3")["OECD"]
+    assert sorted(cc.get_correspondence_dict("EURO", "ISO3")["EURO"]) == sorted(cc.EUROas("ISO3")["ISO3"])
+
+    # numeric classB is unchanged
+    assert cc.get_correspondence_dict("ISO3", "OECD")["JPN"] == ["OECD"]
+
+
 def test_build_agg_conc_custom():
     """Test building aggregation concordance with custom data.
 
@@ -748,6 +766,16 @@ def test_full_cli(capsys):
     assert "AT" in out
     assert "WW" in out
     assert e_sys.type is SystemExit
+
+    # numeric classifications
+    for classification in ["UN", "OECD"]:
+        sys.argv = ["coco", classification, "-t", "ISO3"]
+        with pytest.raises(SystemExit) as e_sys:
+            coco.main()
+        out, _ = capsys.readouterr()
+        assert "AUT" in out
+        assert e_sys.type is SystemExit
+    assert "CHN" not in out
     sys.argv = _sysargv
 
 
