@@ -25,6 +25,7 @@
 - `poe fulltest` now fails on test and lint errors; fixed lint issues
 - license given as SPDX expression (`GPL-3.0-only`) in `pyproject.toml`, as the license table is deprecated in setuptools; removed the obsolete `setup.py`
 - the source distribution now includes the test data files and the changelog, so the test suite runs from the sdist
+- documentation: fixed broken links (build badge, UN members, Eurostat glossary), typos, wrong defaults in docstrings, added EURO to the list of classifications, removed stale references in AGENTS.md and CONTRIBUTING.md, removed commented-out code
 
 ## 1.3.2 - 20251022
 

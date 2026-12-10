@@ -106,8 +106,6 @@ def agg_conc(
         if type(agg) is str:
             agg = coco.get_correspondence_dict(original_countries_class, agg)
         for country in original_countries:
-            # if country=='US':
-            # import ipdb; ipdb.set_trace()
             if correspond.get(country) is None:
                 try:
                     entry = agg[country]
@@ -174,7 +172,7 @@ def match(
 
     not_found : str, optional
         Fill in value for not found entries. If None, keep the input value
-        (default: 'not found')
+        (default: 'not_found')
 
     enforce_sublist : boolean, optional
         If True, all entries in both list are list.
@@ -279,7 +277,7 @@ def convert(*args, **kargs):
 
     to : str, optional
         Output classification (valid str for an index of the
-        country data file), default: name_short
+        country data file), default: ISO3
 
     enforce_list : boolean, optional
         If True, enforces the output to be list (if only one name was passed)
@@ -523,7 +521,7 @@ class CountryConverter:
 
         src : str, optional
             Source classification. If None (default), each passed name is
-            checked if it is a number (assuming UNnumeric) or 2 (ISO2) or
+            checked if it is a number (assuming ISOnumeric) or 2 (ISO2) or
             3 (ISO3) characters long; for longer names 'regex' is assumed.
 
         to : str, optional
@@ -579,10 +577,8 @@ class CountryConverter:
             else:
                 src_format = self._validate_input_para(src, self.data.columns.tolist())
 
-            # if src_format.lower() == "regex":
             if src_format.lower() in ["regex", "iso2"]:
                 result_list = []
-                # for ind_regex, ccregex in enumerate(self.regexes):
                 if src_format.lower() == "iso2":
                     regexes = self.iso2_regexes
                 elif src_format.lower() == "regex":
@@ -657,13 +653,13 @@ class CountryConverter:
 
         Parameters
         ----------
-        series : str or list like
+        series : pandas.Series
             Countries in 'src' classification to convert
             to 'to' classification.
 
         src : str, optional
             Source classification. If None (default), each passed name is
-            checked if it is a number (assuming UNnumeric) or 2 (ISO2) or
+            checked if it is a number (assuming ISOnumeric) or 2 (ISO2) or
             3 (ISO3) characters long; for longer names 'regex' is assumed.
 
         to : str, optional
@@ -1008,13 +1004,3 @@ def main():
 
     cli_output(converted_names, args.output_sep)
     sys.exit()
-
-
-# if __name__ == "__main__":  # pragma: no cover
-#     try:
-#         # main()
-#         coco = CountryConverter()
-#         coco.data
-#     except Exception as excep:
-#         log.exception(excep)
-#         raise
