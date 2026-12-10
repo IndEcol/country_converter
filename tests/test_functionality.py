@@ -954,6 +954,11 @@ def test_GWcode():
     assert 305 == cc.convert("AUT", to="GWcode")
     assert 771 == cc.convert("BD", to="GWcode")
     assert 694 == cc.convert("Qatar", to="GWcode")
+    # current states, not their predecessors (Czechoslovakia 315,
+    # Republic of Vietnam 817, People's Republic of Yemen 680)
+    assert 316 == cc.convert("Czechia", to="GWcode")
+    assert 816 == cc.convert("Vietnam", to="GWcode")
+    assert 678 == cc.convert("Yemen", to="GWcode")
     assert np.isnan(cc.convert("United States Minor Outlying Islands", to="GWcode"))
 
 
