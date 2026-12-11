@@ -986,7 +986,16 @@ def test_Factiva():
     assert "BRAZ" == cc.convert("Brazil", to="Factiva")
     assert "JAP" == cc.convert("Japan", to="Factiva")
     assert "USA" == cc.convert("United States", to="Factiva")
-    assert "FIN" == cc.convert("Åland Islands", to="Factiva")
+    assert "SGSSI" == cc.convert("South Georgia", to="Factiva")
+    assert "VI" == cc.convert("US Virgin Islands", to="Factiva")
+    # no own Factiva code: left empty instead of using the code of the parent
+    assert pd.isna(cc.convert("Åland Islands", to="Factiva"))
+    assert pd.isna(cc.convert("United States Minor Outlying Islands", to="Factiva"))
+    # every code belongs to one country, so codes convert back unambiguously
+    for include_obsolete in (False, True):
+        codes = coco.CountryConverter(include_obsolete=include_obsolete).data.Factiva.dropna()
+        assert codes.is_unique
+    assert cc.convert(["FIN", "USA", "TANZA"], src="Factiva", to="ISO3") == ["FIN", "USA", "TZA"]
 
 
 def test_GWcode():

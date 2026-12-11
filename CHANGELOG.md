@@ -5,6 +5,7 @@
 ### Classifications
 
 - added IEA v2025 classification (#174)
+- added Factiva (Dow Jones) location codes (#175, by belisards)
 
 ### Fixes
 
