@@ -4,6 +4,8 @@ import os
 import re
 import sys
 
+from packaging.version import Version
+
 import country_converter as coco
 
 TESTPATH = os.path.dirname(os.path.abspath(__file__))
@@ -16,7 +18,8 @@ def test_version_consistency():
     """Test CHANGELOG.md latest version consistency with module version."""
     # Assumption: version info is in a header line (starting with #)
     # We capture the version info in the second group
-    version_match = re.compile(r"(#*\s+)(\d+(\.\d+)*\.?([a-zA-Z]+\d*)?)")
+    # Pre/dev suffixes may use ".", "_" or "-" as separator (e.g. 1.3.3_dev)
+    version_match = re.compile(r"(#*\s+)(\d+(\.\d+)*([._-]?[a-zA-Z]+\d*)?)")
 
     with open(CHANGELOG_FILE) as cf:
         for line in cf:
@@ -26,6 +29,7 @@ def test_version_consistency():
                 break
         else:
             raise ValueError("No version information found in the CHANGELOG file")
-    assert coco.__version__ == version_changelog, (
+    # Compare normalized versions (PEP 440): 1.3.3_dev == 1.3.3.dev0
+    assert Version(coco.__version__) == Version(version_changelog), (
         f"Version module({coco.__version__}) - do not match CHANGELOG version ({version_changelog})"
     )

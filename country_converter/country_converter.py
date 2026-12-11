@@ -1,13 +1,14 @@
-#!/usr/bin/env python3
 """country_converter - Classification converter for countries."""
 
 import argparse
+import io
 import logging
 import os
 import re
 import sys
 from collections import OrderedDict
 
+import numpy as np
 import pandas as pd
 from pandas._libs.parsers import STR_NA_VALUES
 
@@ -105,8 +106,6 @@ def agg_conc(
         if type(agg) is str:
             agg = coco.get_correspondence_dict(original_countries_class, agg)
         for country in original_countries:
-            # if country=='US':
-            # import ipdb; ipdb.set_trace()
             if correspond.get(country) is None:
                 try:
                     entry = agg[country]
@@ -173,7 +172,7 @@ def match(
 
     not_found : str, optional
         Fill in value for not found entries. If None, keep the input value
-        (default: 'not found')
+        (default: 'not_found')
 
     enforce_sublist : boolean, optional
         If True, all entries in both list are list.
@@ -278,7 +277,7 @@ def convert(*args, **kargs):
 
     to : str, optional
         Output classification (valid str for an index of the
-        country data file), default: name_short
+        country data file), default: ISO3
 
     enforce_list : boolean, optional
         If True, enforces the output to be list (if only one name was passed)
@@ -312,9 +311,9 @@ def convert(*args, **kargs):
         "only_UNmember": False,
         "include_obsolete": False,
     }
-    init.update({kk: kargs.get(kk) for kk in init.keys() if kk in kargs})
+    init.update({kk: kargs.get(kk) for kk in init if kk in kargs})
     coco = CountryConverter(**init)
-    kargs = {kk: ii for kk, ii in kargs.items() if kk not in init.keys()}
+    kargs = {kk: ii for kk, ii in kargs.items() if kk not in init}
     return coco.convert(*args, **kargs)
 
 
@@ -414,7 +413,6 @@ class CountryConverter:
             "obsolete",
             "GEOnumeric",
         ]
-        accepted_na_values = STR_NA_VALUES - {"NA"}
 
         def test_for_unique_names(df, data_name="passed dataframe", report_fun=log.error):
             for name_entry in must_be_unique:
@@ -426,15 +424,30 @@ class CountryConverter:
                 ret = data
                 test_for_unique_names(data)
             else:
+                data_name = data
+                # The string columns are read verbatim (the ISO2 code of
+                # Namibia is "NA", empty cells stay empty strings), all other
+                # columns use the default pandas NA values. Since pandas 3.1
+                # na_values also apply to the output of converters (GH 13302),
+                # the NA values are therefore set per column, which requires
+                # reading the header first.
+                header_data = data
+                if hasattr(data, "read"):
+                    # separate buffers, pandas < 1.2 closes binary buffers after reading
+                    content = data.read()
+                    buffer = io.BytesIO if isinstance(content, bytes) else io.StringIO
+                    header_data, data = buffer(content), buffer(content)
+                columns = pd.read_csv(header_data, sep="\t", encoding="utf-8", nrows=0).columns
                 ret = pd.read_csv(
                     data,
                     sep="\t",
                     encoding="utf-8",
                     converters=dict.fromkeys(must_be_string, str),
-                    na_values=accepted_na_values,
+                    keep_default_na=False,
+                    na_values={col: STR_NA_VALUES for col in columns if col not in must_be_string},
                 )
                 ret = ret.astype({col: "Int64" for col in ret.columns if col in must_be_int})
-                test_for_unique_names(ret, data)
+                test_for_unique_names(ret, data_name)
             return ret
 
         basic_df = data_loader(country_data)
@@ -508,7 +521,7 @@ class CountryConverter:
 
         src : str, optional
             Source classification. If None (default), each passed name is
-            checked if it is a number (assuming UNnumeric) or 2 (ISO2) or
+            checked if it is a number (assuming ISOnumeric) or 2 (ISO2) or
             3 (ISO3) characters long; for longer names 'regex' is assumed.
 
         to : str, optional
@@ -556,41 +569,49 @@ class CountryConverter:
 
         exclude_split = {name: self._separate_exclude_cases(name, exclude_prefix) for name in names}
 
+        # Look up the target column once. Indexing the DataFrame for every name took
+        # most of the run time.
+        to_values = self.data[to].to_numpy()
+        match_cols = {}
+
+        # Only check src when there are names, so an empty list still returns [].
+        if src is not None and names:
+            src = self._validate_input_para(src, self.data.columns.tolist())
+
         for ind_names, current_name in enumerate(names):
             spec_name = exclude_split[current_name]["clean_name"]
 
-            if src is None:
-                src_format = self._get_input_format_from_name(spec_name)
-            else:
-                src_format = self._validate_input_para(src, self.data.columns.tolist())
+            src_format = self._get_input_format_from_name(spec_name) if src is None else src
 
-            # if src_format.lower() == "regex":
             if src_format.lower() in ["regex", "iso2"]:
                 result_list = []
-                # for ind_regex, ccregex in enumerate(self.regexes):
                 if src_format.lower() == "iso2":
                     regexes = self.iso2_regexes
                 elif src_format.lower() == "regex":
                     regexes = self.regexes
                 for ind_regex, ccregex in enumerate(regexes):
                     if ccregex.search(spec_name):
-                        result_list.append(self.data.loc[ind_regex, to].to_numpy()[0])
-                    if len(result_list) > 1:
-                        log.warning(f"More than one regular expression match for {spec_name}")
+                        result_list.append(to_values[ind_regex][0])
+                if len(result_list) > 1:
+                    log.warning(f"More than one regular expression match for {spec_name}")
 
             else:
-                _match_col = self.data[src_format].astype(str).str.replace("\\..*", "", regex=True)
-
-                result_list = [
-                    etr[0]
-                    for etr in self.data[
-                        _match_col.str.contains(
-                            "^" + re.escape(spec_name) + "$",
-                            flags=re.IGNORECASE,
-                            na=False,
-                        )
-                    ][to].to_numpy()
-                ]
+                if src_format not in match_cols:
+                    cleaned = self.data[src_format].astype(str).str.replace("\\..*", "", regex=True)
+                    # Comparing lower-cased strings matches the old regex only for plain
+                    # ASCII without newlines. With IGNORECASE, re also reads the long s
+                    # (U+017F) as "s" and the dotted capital I (U+0130) as "i", and
+                    # str.lower() doesn't, so other text keeps the regex.
+                    plain = cleaned.map(lambda v: not isinstance(v, str) or (v.isascii() and "\n" not in v)).all()
+                    match_cols[src_format] = (cleaned, cleaned.str.lower().to_numpy(), plain)
+                cleaned, lowered, plain = match_cols[src_format]
+                if plain and spec_name.isascii():
+                    mask = lowered == spec_name.lower()
+                else:
+                    mask = cleaned.str.contains(
+                        "^" + re.escape(spec_name) + "$", flags=re.IGNORECASE, na=False
+                    ).to_numpy()
+                result_list = [etr[0] for etr in to_values[mask]]
 
             if len(result_list) == 0:
                 log.warning(f"{spec_name} not found in {src_format}")
@@ -607,6 +628,12 @@ class CountryConverter:
                         conv_etr = int(etr)
                     except ValueError:
                         conv_etr = etr
+                    except TypeError:
+                        # missing value in a nullable integer column (pd.NA
+                        # with pandas < 3), return nan as for float columns
+                        if not (pd.api.types.is_scalar(etr) and pd.isna(etr)):
+                            raise
+                        conv_etr = np.float64("nan")
                     outlist[ind_names].append(conv_etr)
 
                 if len(outlist[ind_names]) == 1 and enforce_list is False:
@@ -636,13 +663,13 @@ class CountryConverter:
 
         Parameters
         ----------
-        series : str or list like
+        series : pandas.Series
             Countries in 'src' classification to convert
             to 'to' classification.
 
         src : str, optional
             Source classification. If None (default), each passed name is
-            checked if it is a number (assuming UNnumeric) or 2 (ISO2) or
+            checked if it is a number (assuming ISOnumeric) or 2 (ISO2) or
             3 (ISO3) characters long; for longer names 'regex' is assumed.
 
         to : str, optional
@@ -682,18 +709,21 @@ class CountryConverter:
         # Get the unique values for mapping.
         s_unique = series.unique()
 
+        converted = self.convert(
+            names=s_unique,
+            src=src,
+            to=to,
+            not_found=not_found,
+            enforce_list=enforce_list,
+            exclude_prefix=exclude_prefix,
+        )
+        # convert unpacks the result for a single name - wrap it again,
+        # otherwise a multiple match (list) does not fit the index
+        if len(s_unique) == 1 and not enforce_list:
+            converted = [converted]
+
         # Create a correspondence dictionary
-        mapping = pd.Series(
-            self.convert(
-                names=s_unique,
-                src=src,
-                to=to,
-                not_found=not_found,
-                enforce_list=enforce_list,
-                exclude_prefix=exclude_prefix,
-            ),
-            index=s_unique,
-        ).to_dict()
+        mapping = pd.Series(converted, index=s_unique).to_dict()
 
         return series.map(mapping).fillna(series if not_found is None else not_found)
 
@@ -761,6 +791,8 @@ class CountryConverter:
                 df_corr.loc[~df_corr[classB].isna(), classB] = classB
                 df_corr.loc[df_corr[classB].isna(), classB] = None
             if df_corr[classA].dtype.kind in "bifc":
+                # numeric (e.g. Int64) columns can not hold the column name
+                df_corr[classA] = df_corr[classA].astype("object")
                 df_corr.loc[~df_corr[classA].isna(), classA] = classA
                 df_corr.loc[df_corr[classA].isna(), classA] = None
 
@@ -786,7 +818,7 @@ class CountryConverter:
         alt_valid_names = {
             "name_short": ["short", "short_name", "name", "names"],
             "name_official": ["official", "long_name", "long"],
-            "UNcode": ["un", "unnumeric", "M49"],
+            "UNcode": ["un", "unnumeric"],
             "ISOnumeric": ["isocode", "baci", "unido"],
             "FAOcode": ["fao", "faonumeric"],
             "EXIO3": ["exio_hybrid_3", "exio_hybrid_3_cons"],
@@ -795,6 +827,10 @@ class CountryConverter:
         for item in alt_valid_names.items():
             if para.lower() in item[1]:
                 para = item[0]
+
+        # M49 is the UN code, unless there is a M49 column (e.g. in additional data)
+        if para.lower() == "m49" and "m49" not in lower_case_valid_class:
+            para = "UNcode"
 
         try:
             validated_para = self.valid_class[lower_case_valid_class.index(para.lower())]
@@ -843,11 +879,11 @@ def _parse_arg(valid_classifications):
         description=(
             "The country converter (coco): a Python package for "
             "converting country names between "
-            "different classifications schemes. "
+            "different classification schemes. "
             f"Version: {__version__}"
         ),
         prog="coco",
-        usage=("%(prog)s names --src --to]"),
+        usage="%(prog)s names [--src SRC] [--to TO]",
     )
 
     parser.add_argument(
@@ -855,7 +891,7 @@ def _parse_arg(valid_classifications):
         help=(
             "List of countries to convert "
             "(space separated, country names consisting of "
-            "multiple words must be put in quotation marks)."
+            "multiple words must be put in quotation marks). "
             "Possible classifications: "
             + ", ".join(valid_classifications)
             + '; NB: "long", "official" and "short" are '
@@ -877,12 +913,12 @@ def _parse_arg(valid_classifications):
         "--source",
         "-f",
         "--from",
-        help=("Classification of the names given, (default: inferred from names)"),
+        help="Classification of the names given (default: inferred from names)",
     )
     parser.add_argument(
         "-t",
         "--to",
-        help=('Required classification of the passed names(default: "ISO3"'),
+        help='Required classification of the passed names (default: "name_short")',
     )
     parser.add_argument(
         "-o",
@@ -912,11 +948,11 @@ def _parse_arg(valid_classifications):
         "-a",
         "--additional_data",
         help=(
-            "Data file with additional country data"
-            "(Same format as the original data file - "
+            "Data file with additional country data "
+            "(same format as the original data file - "
             "utf-8 encoded tab separated data, same "
             "column headers as in the general country "
-            "data file; default: not found)"
+            "data file)"
         ),
     )
 
@@ -943,6 +979,8 @@ def cli_output(conv_names, sep):
 def main():
     """Use for command line call."""
     args = _parse_arg(CountryConverter().valid_class)
+    if not args.names:
+        sys.exit()
 
     args.output_sep = args.output_sep or " "
     args.src = args.src or None
@@ -976,13 +1014,3 @@ def main():
 
     cli_output(converted_names, args.output_sep)
     sys.exit()
-
-
-# if __name__ == "__main__":  # pragma: no cover
-#     try:
-#         # main()
-#         coco = CountryConverter()
-#         coco.data
-#     except Exception as excep:
-#         log.exception(excep)
-#         raise

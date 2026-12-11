@@ -7,7 +7,7 @@ The country converter (coco) is a Python package to convert and match country na
 [![image](https://zenodo.org/badge/DOI/10.5281/zenodo.838035.svg)](https://doi.org/10.5281/zenodo.838035)
 [![image](http://joss.theoj.org/papers/af694f2e5994b8aacbad119c4005e113/status.svg)](http://joss.theoj.org/papers/af694f2e5994b8aacbad119c4005e113)
 
-[![image](https://github.com/IndEcol/country_converter/workflows/build/badge.svg)](https://github.com/IndEcol/country_converter/actions)
+[![image](https://github.com/IndEcol/country_converter/actions/workflows/tests_and_coverage.yml/badge.svg)](https://github.com/IndEcol/country_converter/actions/workflows/tests_and_coverage.yml)
 [![image](https://coveralls.io/repos/github/IndEcol/country_converter/badge.svg?branch=master&service=github)](https://coveralls.io/github/IndEcol/country_converter?branch=master)
 [![image](https://img.shields.io/badge/License-GPL%20v3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
@@ -232,14 +232,15 @@ Minimal example:
 
     coco Cyprus DE Denmark Estonia 4 'United Kingdom' AUT
 
-Converts the given names to ISO3 codes based on matching the input to
-ISO2, ISO3, ISOnumeric or regular expression matching. The list of names
+Converts the given names to the standard short names (name_short) based
+on matching the input to ISO2, ISO3, ISOnumeric or regular expression
+matching. The list of names
 must be separated by spaces, country names consisting of multiple words
 must be put in quotes ('').
 
 The input classification can be specified with '--src' or '-s' (or will
 be determined automatically), the target classification with '--to' or
-'-t'.
+'-t' (e.g. -t ISO3 for ISO3 codes).
 
 The default output is a space separated list, this can be changed by
 passing a separator by '--output_sep' or '-o' (e.g -o '\|').
@@ -276,7 +277,7 @@ Thus:
 results in "not found". The search, however, can be extended to recently
 dissolved countries by:
 
-    coco "Netherlands Antilles" -i
+    coco "Netherlands Antilles" -i -t ISO3
 
 which results in 'ANT'.
 
@@ -306,7 +307,7 @@ For further information call the help by
 #### Use in Matlab
 
 Newer (tested in 2016a) versions of Matlab allow to directly call Python
-functions and libraries. This requires a Python version \>= 3.4
+functions and libraries. This requires a Python version \>= 3.10
 installed in the system path (e.g. through Anaconda).
 
 To test, try this in Matlab:
@@ -346,7 +347,7 @@ EU27ISO3 = coco.EU27as('ISO3');
 ```
 
 These functions return a Pandas DataFrame. The underlying values can be
-access with .values (e.g.
+accessed with .values, e.g.:
 
 ``` matlab
 EU27ISO3.values
@@ -377,11 +378,11 @@ Data sources below for further information):
 1.  ISO2 (ISO 3166-1 alpha-2) - including UK/EL for Britain/Greece (but always convert to GB/GR)
 2.  ISO3 (ISO 3166-1 alpha-3)
 3.  ISO - numeric (ISO 3166-1 numeric)
-4.  UN numeric code (M.49 - follows to a large extend ISO-numeric)
+4.  UN numeric code (M.49 - follows to a large extent ISO-numeric)
 5.  A standard or short name
 6.  The "official" name
 7.  Continent: 6 continent classification with Africa, Antarctica, Asia, Europe, America, Oceania
-8.  [Continent_7 classification](https://ourworldindata.org/world-region-map-definitions) - 7 continent classification spliting North/South America
+8.  [Continent_7 classification](https://ourworldindata.org/world-region-map-definitions) - 7 continent classification splitting North/South America
 9.  UN region
 10. [EXIOBASE 1](http://exiobase.eu/) classification (2 and 3 letters)
 11. [EXIOBASE 2](http://exiobase.eu/) classification (2 and 3 letters)
@@ -394,12 +395,12 @@ Data sources below for further information):
     11-region classification
 17. [IMAGE](https://models.pbl.nl/image/index.php/Welcome_to_IMAGE_3.0_Documentation)
 18. [REMIND](https://www.pik-potsdam.de/en/institute/departments/transformation-pathways/models/remind)
-19. [UN](http://www.un.org/en/members/) membership (per year)
-20. [EU](https://ec.europa.eu/eurostat/statistics-explained/index.php/Glossary:EU_enlargements)
+19. [UN](https://www.un.org/en/about-us/member-states) membership (per year)
+20. [EU](https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Glossary:EU_enlargements)
     membership (including EU12, EU15, EU25, EU27, EU27_2007, EU28)
 21. [CoE (Council of Europe)](https://www.coe.int/en/web/portal/members-states)
     membership
-22. [EEA](https://ec.europa.eu/eurostat/statistics-explained/index.php/Glossary:European_Economic_Area_(EEA))
+22. [EEA](https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Glossary:European_Economic_Area_(EEA))
     membership
 23. [Schengen](https://en.wikipedia.org/wiki/Schengen_Area) region
 24. [Cecilia](https://cecilia2050.eu/system/files/De%20Koning%20et%20al.%20%282014%29_Scenarios%20for%202050_0.pdf)
@@ -419,7 +420,7 @@ Data sources below for further information):
 34. [DACcode](https://www.oecd.org/dac/financing-sustainable-development/development-finance-standards/dacandcrscodelists.htm)
     (numeric - OECD Development Assistance Committee)
 35. [ccTLD](https://en.wikipedia.org/wiki/Country_code_top-level_domain) - country code top-level domains
-36. [GWcode](https://www.tandfonline.com/doi/abs/10.1080/03050629908434958) - Gledisch & Ward numerical codes as published in https://www.andybeger.com/states/articles/statelists.html
+36. [GWcode](https://www.tandfonline.com/doi/abs/10.1080/03050629908434958) - Gleditsch & Ward numerical codes as published in https://www.andybeger.com/states/articles/statelists.html
 37. CC41 - common classification for MRIOs (list of countries found in all public MRIOs)
 38. [IOC](https://en.wikipedia.org/wiki/List_of_IOC_country_codes) - International Olympic Committee (IOC) country codes
 39. [BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) - BACI: International Trade Database at the Product-Level
@@ -427,8 +428,10 @@ Data sources below for further information):
 41. [EXIOBASE hybrid 3](https://zenodo.org/records/10148587) classification
 42. [EXIOBASE hybrid 3 consequential](https://zenodo.org/records/13926939) classification
 43. [GEOnumeric](https://ec.europa.eu/eurostat/comext/newxtweb/openNom.do) GEO numerical codes (also used in Prodcom)
-44. [FIFA](https://en.wikipedia.org/wiki/List_of_FIFA_country_codes) List of FIFA country codes
-45. [Factiva](https://developer.dowjones.com/documents/site-docs-factiva_feeds-workflows-factiva_taxonomy_feed) Dow Jones Factiva location classification
+44. [FIFA](https://en.wikipedia.org/wiki/List_of_FIFA_country_codes) List of FIFA country codes 
+45. [IEA v2025](https://www.iea.org/data-and-statistics/data-product/world-energy-balances#documentation) Country classification used in IEA World Extended Energy Balances for v2025 of the dataset.
+46. [EURO](https://en.wikipedia.org/wiki/Euro_area) - Euro area membership (year of euro adoption)
+47. [Factiva](https://developer.dowjones.com/documents/site-docs-factiva_feeds-workflows-factiva_taxonomy_feed) Dow Jones Factiva location classification
 
 Coco contains official recognised codes as well as non-standard codes
 for disputed or dissolved countries. To restrict the set to only the
@@ -480,24 +483,24 @@ we received a country mapping from the model developers.
 
 The membership of
 [OECD](http://www.oecd.org/about/membersandpartners/list-oecd-member-countries.htm)
-and [UN](http://www.un.org/en/members/) can be found at the membership
+and [UN](https://www.un.org/en/about-us/member-states) can be found at the membership
 organisations' webpages, information about obsolete country codes on the
 [Statoids](http://www.statoids.com/w3166his.html) webpage.
 [Council of Europe](https://www.coe.int/en/web/portal/members-states) membership information
 
 The situation for the
-[EU](https://ec.europa.eu/eurostat/statistics-explained/index.php/Glossary:EU_enlargements)
+[EU](https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Glossary:EU_enlargements)
 got complicated due to the Brexit process. For the naming, coco follows
 the [Eurostat
-glossary](https://ec.europa.eu/eurostat/statistics-explained/index.php/Glossary:EU_enlargements),
+glossary](https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Glossary:EU_enlargements),
 thus EU27 refers to the EU without UK, whereas EU27_2007 refers to the
 EU without Croatia (the status after the 2007 enlargement). The shortcut
 EU always links to the most recent classification. The
-[EEA](https://ec.europa.eu/eurostat/statistics-explained/index.php/Glossary:European_Economic_Area_(EEA))
+[EEA](https://ec.europa.eu/eurostat/statistics-explained/index.php?title=Glossary:European_Economic_Area_(EEA))
 agreements for the UK ended by 2021-01-01 (which also affects Guernsey, Isle of Man, Jersey and Gibraltar). 
 Switzerland is not part of the EEA but member of the single market.
 
-The Global Burden of Disease country codes were extracted form the [GBD
+The Global Burden of Disease country codes were extracted from the [GBD
 code book available
 here.](https://ghdx.healthdata.org/sites/default/files/ihme_query_tool/IHME_GBD_2019_CODEBOOK.zip)
 
@@ -514,7 +517,7 @@ occasionally some random retweets/toots).
 
 Want to contribute? Great! Please check
 [CONTRIBUTING.md](CONTRIBUTING.md) if you want to help to improve coco
-and for some pointer for how to add classifications.
+and for some pointers on how to add classifications.
 
 ## Related software
 
@@ -547,7 +550,7 @@ For the full bibtex key see [CITATION](CITATION)
 
 ## Acknowledgements
 
-This package was inspired by (and the regular expression are mostly
+This package was inspired by (and the regular expressions are mostly
 based on) the R-package
 [countrycode](https://github.com/vincentarelbundock/countrycode) by
 [Vincent Arel-Bundock](http://arelbundock.com/) and his (defunct) port

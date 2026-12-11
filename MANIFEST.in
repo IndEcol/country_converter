@@ -1,0 +1,3 @@
+include CHANGELOG.md CITATION
+include tests/__init__.py
+recursive-include tests *.txt *.csv

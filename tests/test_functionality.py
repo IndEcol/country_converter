@@ -1,6 +1,7 @@
 """Testing the country_converter functionality."""
 
 import collections
+import io
 import logging
 import os
 import sys
@@ -17,6 +18,8 @@ from country_converter.country_converter import _parse_arg
 
 TESTPATH = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(TESTPATH, ".."))
+
+logger = logging.getLogger(__name__)
 
 
 # Additional test data
@@ -157,6 +160,14 @@ def test_UNmember():
     assert len(cc.data) == 193
 
 
+def test_UNregion():
+    """Test UN M49 sub-regions."""
+    cc = coco.CountryConverter()
+    assert cc.convert("Nauru", to="UNregion") == "Micronesia"
+    assert cc.convert("Tuvalu", to="UNregion") == "Polynesia"
+    assert cc.convert("Germany", to="UNregion") == "Western Europe"
+
+
 def test_obsolete():
     """Test inclusion of obsolete countries."""
     cc = coco.CountryConverter()
@@ -177,6 +188,167 @@ def test_special_cases():
     # issue 22 - namibia iso2 na interpreted as not a number
     assert converter("NA", to="ISO3") == "NAM"
     assert converter("NAM", to="ISO2") == "NA"
+
+
+def test_code_lookup_case_insensitive():
+    """Code lookups ignore case, including letters that re reads as ASCII."""
+    cc = coco.CountryConverter()
+    assert cc.convert(["deu", "DEU", "Deu"], src="ISO3", to="ISO2") == ["DE", "DE", "DE"]
+    assert cc.convert("40", src="UNcode", to="ISO3") == "AUT"
+    assert cc.convert("côte d'ivoire", src="name_short") == "CIV"
+    # re matches these to ASCII letters, str.lower() doesn't
+    assert cc.convert("\u017fwitzerland", src="name_short") == "CHE"
+    assert cc.convert("T\u00fcrk\u0130ye", src="name_short") == "TUR"
+
+
+STRING_COLUMNS = [
+    "name_short",
+    "name_official",
+    "regex",
+    "ISO2",
+    "ISO3",
+    "continent",
+    "UNregion",
+    "EXIO1",
+    "EXIO2",
+    "EXIO3",
+    "WIOD",
+]
+
+
+def test_namibia_iso2_na():
+    """ISO2 code of Namibia ("NA") must not be read as missing value (issue 22, 180)."""
+    cc = coco.CountryConverter()
+
+    namibia = cc.data[cc.data.name_short == "Namibia"]
+    assert len(namibia) == 1
+    assert namibia.ISO2.iloc[0] == "NA"
+    assert all(isinstance(pattern.pattern, str) for pattern in cc.iso2_regexes)
+
+    assert cc.convert("NA", src="ISO2", to="name_short") == "Namibia"
+    assert cc.convert("NA", src="ISO2", to="ISO3") == "NAM"
+    assert cc.convert("NA", src="ISO2", to="ISOnumeric") == 516
+    assert cc.convert(["NA", "AT"], src="ISO2", to="ISO3") == ["NAM", "AUT"]
+    assert cc.convert(["NAM", "Namibia", "516"], to="ISO2") == ["NA", "NA", "NA"]
+    assert coco.convert("NA", to="name_short") == "Namibia"
+    assert cc.pandas_convert(pd.Series(["NA", "AT", "NA"]), src="ISO2", to="ISO3").tolist() == [
+        "NAM",
+        "AUT",
+        "NAM",
+    ]
+
+
+def test_country_data_string_columns():
+    """String columns are read verbatim, without any missing values."""
+    for cc in (
+        coco.CountryConverter(),
+        coco.CountryConverter(include_obsolete=True),
+    ):
+        for col in STRING_COLUMNS:
+            assert not cc.data[col].isna().any(), f"Missing value in string column {col}"
+            assert all(isinstance(val, str) for val in cc.data[col]), f"Non string value in {col}"
+    # empty cells in non-string columns are still missing values
+    assert coco.CountryConverter().data.obsolete.isna().all()
+
+
+def _na_token_data():
+    """Additional country data with NA-like tokens in all kind of columns."""
+    header = [*STRING_COLUMNS, "ISOnumeric", "UNmember", "OECD", "EU"]
+    rows = [
+        [
+            "Natoken",
+            "Natoken land",
+            "natoken",
+            "NA",
+            "NAX",
+            "N/A",
+            "",
+            "nan",
+            "None",
+            "NULL",
+            "",
+            "NA",
+            "",
+            "NA",
+            "N/A",
+        ],
+        ["Emptyland", "Republic of Emptyland", "emptyland", "", "", "", "", "", "", "", "", "", "", "", ""],
+        [
+            "Fulland",
+            "Republic of Fulland",
+            "fulland",
+            "FU",
+            "FUL",
+            "Europe",
+            "Ocean",
+            "a",
+            "b",
+            "c",
+            "d",
+            "1",
+            "2",
+            "OECD",
+            "EU",
+        ],
+    ]
+    return "\n".join("\t".join(row) for row in [header, *rows]) + "\n"
+
+
+def _check_na_token_data(data):
+    natoken = data[data.name_short == "Natoken"].iloc[0]
+    empty = data[data.name_short == "Emptyland"].iloc[0]
+    full = data[data.name_short == "Fulland"].iloc[0]
+
+    # string columns: taken verbatim, empty cells are empty strings
+    assert natoken.ISO2 == "NA"
+    assert natoken.continent == "N/A"
+    assert natoken.UNregion == ""
+    assert natoken.EXIO1 == "nan"
+    assert natoken.EXIO2 == "None"
+    assert natoken.EXIO3 == "NULL"
+    for col in STRING_COLUMNS[3:]:
+        assert empty[col] == "", f"Empty string expected for {col}"
+
+    # all other columns: default pandas NA values, including "NA"
+    for col in ["ISOnumeric", "UNmember", "OECD", "EU"]:
+        assert pd.isna(natoken[col]), f"NA token not read as missing in {col}"
+        assert pd.isna(empty[col]), f"Empty cell not read as missing in {col}"
+    assert data.ISOnumeric.dtype == "Int64"
+    assert data.UNmember.dtype == "Int64"
+    assert full.ISOnumeric == 1
+    assert full.UNmember == 2
+    assert full.OECD == "OECD"
+
+
+def test_additional_data_na_tokens(tmp_path):
+    """NA handling of additional data given as file path or file object."""
+    content = _na_token_data()
+    data_file = tmp_path / "na_tokens.tsv"
+    data_file.write_text(content, encoding="utf-8")
+
+    from_path = coco.CountryConverter(additional_data=str(data_file))
+    _check_na_token_data(from_path.data)
+    assert from_path.convert("NAX", src="ISO3", to="ISO2") == "NA"
+    assert from_path.convert("Natoken", to="ISO2") == "NA"
+    assert from_path.convert("FUL", src="ISO3", to="ISO2") == "FU"
+
+    from_pathlib = coco.CountryConverter(additional_data=data_file)
+    assert_frame_equal(from_path.data, from_pathlib.data)
+
+    with open(data_file, encoding="utf-8") as text_handle:
+        from_text_handle = coco.CountryConverter(additional_data=text_handle)
+    assert_frame_equal(from_path.data, from_text_handle.data)
+
+    with open(data_file, "rb") as binary_handle:
+        from_binary_handle = coco.CountryConverter(additional_data=binary_handle)
+    assert_frame_equal(from_path.data, from_binary_handle.data)
+
+    from_buffer = coco.CountryConverter(additional_data=io.StringIO(content))
+    assert_frame_equal(from_path.data, from_buffer.data)
+
+    as_main_data = coco.CountryConverter(country_data=io.StringIO(content), include_obsolete=True)
+    assert len(as_main_data.data) == 3
+    _check_na_token_data(as_main_data.data)
 
 
 def test_iterable_inputs():
@@ -254,6 +426,24 @@ def test_get_correspondence_dict_numeric_replace():
     assert len(corr_num["WW"]) == 6
 
 
+def test_get_correspondence_dict_numeric_class_a():
+    """Numeric classifications (membership years) work as classA.
+
+    This failed for Int64 columns (UN, EURO) on all pandas versions and
+    for float columns (OECD) with pandas >= 3.
+    """
+    cc = coco.CountryConverter()
+    for classA, member in [("UN", "AUT"), ("EURO", "AUT"), ("OECD", "JPN")]:
+        corr = cc.get_correspondence_dict(classA, "ISO3")
+        assert list(corr) == [classA]
+        assert member in corr[classA]
+    assert "CHN" not in cc.get_correspondence_dict("OECD", "ISO3")["OECD"]
+    assert sorted(cc.get_correspondence_dict("EURO", "ISO3")["EURO"]) == sorted(cc.EUROas("ISO3")["ISO3"])
+
+    # numeric classB is unchanged
+    assert cc.get_correspondence_dict("ISO3", "OECD")["JPN"] == ["OECD"]
+
+
 def test_build_agg_conc_custom():
     """Test building aggregation concordance with custom data.
 
@@ -267,7 +457,7 @@ def test_build_agg_conc_custom():
         aggregates,
         merge_multiple_string=None,
         missing_countries=True,
-        log_missing_countries=(lambda x: logging.error(f"Country {x} missing")),
+        log_missing_countries=(lambda x: logger.error(f"Country {x} missing")),
         log_merge_multiple_strings=None,
         as_dataframe=False,
     )
@@ -331,7 +521,7 @@ def test_build_agg_conc_custom():
         merge_multiple_string="_&_",
         missing_countries=False,
         log_missing_countries=None,
-        log_merge_multiple_strings=(lambda x: logging.warning(f"Country {x} belongs to multiple regions")),
+        log_merge_multiple_strings=(lambda x: logger.warning(f"Country {x} belongs to multiple regions")),
         as_dataframe="full",
     )
     expected_matrix = pd.DataFrame(
@@ -452,6 +642,15 @@ def test_regex_warnings(caplog):
     assert "not found in regex" in caplog.text
 
 
+def test_multiple_match_warning_once(caplog):
+    """The multiple match warning is logged once per name."""
+    cc = coco.CountryConverter()
+    with caplog.at_level(logging.WARNING, logger="country_converter"):
+        assert cc.convert("Austria Germany", to="ISO3") == ["AUT", "DEU"]
+    msgs = [r.getMessage() for r in caplog.records]
+    assert msgs.count("More than one regular expression match for Austria Germany") == 1
+
+
 def test_cli_output(capsys):
     """Test command line interface output formatting."""
     inp_list = ["a", "b"]
@@ -459,15 +658,15 @@ def test_cli_output(capsys):
     inp_df1col = pd.DataFrame(data=inp_list, columns=["names"], index=["co1", "co2"])
     inp_df2col = inp_df1col.T
     coco.cli_output(inp_list, sep="-")
-    out, err = capsys.readouterr()
+    out, _ = capsys.readouterr()
     assert exp_string in out
 
     coco.cli_output(inp_df1col, sep="-")
-    out, err = capsys.readouterr()
+    out, _ = capsys.readouterr()
     assert exp_string in out
 
     coco.cli_output(inp_df2col, sep="-")
-    out, err = capsys.readouterr()
+    out, _ = capsys.readouterr()
     assert exp_string in out
 
 
@@ -497,6 +696,27 @@ def test_EU_output():
     assert len(EU27_2007 == 27)
     assert cc.convert("Croatia", to="ISO2") not in EU27_2007.ISO2.tolist()
     assert cc.convert("GB", src="regex", to="ISO2") in EU27_2007.ISO2.tolist()
+
+
+def test_EURO_output():
+    """Test euro area membership (year of euro adoption)."""
+    cc = coco.CountryConverter()
+    assert cc.convert("Croatia", to="EURO") == 2023
+    assert cc.convert("Bulgaria", to="EURO") == 2026
+    assert len(cc.EUROas("ISO3")) == 21
+    assert np.isnan(cc.convert("Romania", to="EURO"))
+
+
+def test_Schengen_output():
+    """Test Schengen area membership (29 countries since 2025)."""
+    cc = coco.CountryConverter()
+    schengen = cc.Schengenas("ISO3").ISO3.tolist()
+    assert len(schengen) == 29
+    for member in ["HRV", "BGR", "ROU", "CHE", "ISL"]:
+        assert member in schengen
+    # Danish territories outside the Schengen area, Cyprus not yet a member
+    for non_member in ["FRO", "GRL", "CYP", "IRL"]:
+        assert non_member not in schengen
 
 
 def test_coe_conversion():
@@ -570,20 +790,24 @@ def test_parser():
 
 def test_full_cli(capsys):
     """Test complete command line interface functionality."""
+    _sysargv = sys.argv.copy()
+
     # help
+    sys.argv = ["coco"]
     with pytest.raises(SystemExit) as e_sys:
         coco.main()
-    out, err = capsys.readouterr()
+    out, _ = capsys.readouterr()
     assert "usage" in out
     assert "names" in out
+    assert '(default: "name_short")' in " ".join(out.split())
+    assert out.endswith("\n") and not out.endswith("\n\n")
     assert e_sys.type is SystemExit
 
     # country conversion
-    _sysargv = sys.argv.copy()
     sys.argv = ["coco", "AT"]
     with pytest.raises(SystemExit) as e_sys:
         coco.main()
-    out, err = capsys.readouterr()
+    out, _ = capsys.readouterr()
     assert "Austria" in out
     assert e_sys.type is SystemExit
 
@@ -591,11 +815,62 @@ def test_full_cli(capsys):
     sys.argv = ["coco", "EXIO1"]
     with pytest.raises(SystemExit) as e_sys:
         coco.main()
-    out, err = capsys.readouterr()
+    out, _ = capsys.readouterr()
     assert "AT" in out
     assert "WW" in out
     assert e_sys.type is SystemExit
+
+    # numeric classifications
+    for classification in ["UN", "OECD"]:
+        sys.argv = ["coco", classification, "-t", "ISO3"]
+        with pytest.raises(SystemExit) as e_sys:
+            coco.main()
+        out, _ = capsys.readouterr()
+        assert "AUT" in out
+        assert e_sys.type is SystemExit
+    assert "CHN" not in out
     sys.argv = _sysargv
+
+
+def test_missing_value_in_integer_column():
+    """Missing values in integer columns give nan (raised TypeError with pandas < 3)."""
+    cc = coco.CountryConverter()
+    for name, to in [("Kosovo", "UNcode"), ("XK", "UNcode"), ("AQ", "EURO"), ("China", "OECD")]:
+        res = cc.convert(name, to=to)
+        assert isinstance(res, float)
+        assert np.isnan(res)
+    res = cc.convert(["Kosovo", "Austria"], to="UNcode")
+    assert np.isnan(res[0])
+    assert res[1] == 40
+
+    # other values which can not be converted to int still raise
+    add_data = pd.DataFrame(
+        {"name_short": ["Xland"], "name_official": ["Xland"], "regex": ["xland"], "ISO2": ["XL"], "ISO3": ["XLD"]}
+    )
+    add_data["listcol"] = [[1, 2]]
+    with pytest.raises(TypeError):
+        coco.CountryConverter(additional_data=add_data).convert("XLD", to="listcol")
+
+
+def test_M49_alias():
+    """M49 is an alias for the UN code, but does not hide a M49 column."""
+    cc = coco.CountryConverter()
+    assert cc.convert("Austria", to="M49") == cc.convert("Austria", to="UNcode") == 40
+    assert cc.convert("Austria", to="m49") == 40
+    assert cc.convert("40", src="M49", to="ISO3") == "AUT"
+
+    add_data = pd.DataFrame.from_dict(
+        {
+            "name_short": ["Xland"],
+            "name_official": ["Republic of Xland"],
+            "regex": ["xland"],
+            "ISO2": ["XL"],
+            "ISO3": ["XLD"],
+            "M49": ["own"],
+        }
+    )
+    cc_add = coco.CountryConverter(additional_data=add_data)
+    assert cc_add.convert("Xland", to="M49") == "own"
 
 
 def test_ISO_number_codes():
@@ -628,7 +903,7 @@ def test_GBD_codes():
 def test_non_matching():
     """Test that non-country names don't match."""
     with open(non_matching_data) as nmd:
-        content = [line.strip() for line in nmd.readlines()]
+        content = [line.strip() for line in nmd]
     non_countries = [nc for nc in content if not nc.startswith("#") and nc != ""]
 
     not_found_indicator = "nope"
@@ -720,6 +995,11 @@ def test_GWcode():
     assert 305 == cc.convert("AUT", to="GWcode")
     assert 771 == cc.convert("BD", to="GWcode")
     assert 694 == cc.convert("Qatar", to="GWcode")
+    # current states, not their predecessors (Czechoslovakia 315,
+    # Republic of Vietnam 817, People's Republic of Yemen 680)
+    assert 316 == cc.convert("Czechia", to="GWcode")
+    assert 816 == cc.convert("Vietnam", to="GWcode")
+    assert 678 == cc.convert("Yemen", to="GWcode")
     assert np.isnan(cc.convert("United States Minor Outlying Islands", to="GWcode"))
 
 
@@ -804,6 +1084,19 @@ def test_pandas_convert_options():
     assert_series_equal(convert_exclude_prefix, pandas_exclude_prefix)
 
 
+def test_pandas_convert_single_unique_value():
+    """A series with only one (multiple matching) unique value."""
+    cc = coco.CountryConverter()
+    res = cc.pandas_convert(pd.Series(["Austria Germany"] * 3), to="ISO3")
+    assert res.tolist() == [["AUT", "DEU"]] * 3
+    res = cc.pandas_convert(pd.Series(["Austria Germany"] * 2), to="ISO3", enforce_list=True)
+    assert res.tolist() == [["AUT", "DEU"]] * 2
+    assert cc.pandas_convert(pd.Series(["Austria"] * 2), to="ISO3").tolist() == ["AUT"] * 2
+    assert cc.pandas_convert(pd.Series(["Austria"] * 2), to="ISO3", enforce_list=True).tolist() == [["AUT"]] * 2
+    assert cc.pandas_convert(pd.Series(["xyz"] * 2), to="ISO3").tolist() == ["not found"] * 2
+    assert cc.pandas_convert(pd.Series(["Austria"]), to="UNcode").tolist() == [40]
+
+
 def test_CC41_output():
     """Test CC41 classification outputs."""
     cc = coco.CountryConverter()
@@ -878,6 +1171,9 @@ def test_GEOnumeric():
     geo_numeric = cc.GEOnumeric.GEOnumeric
     iso2 = cc.convert(names=geo_numeric, src="GEOnumeric", to="ISO2")
     assert ("not found" in (iso2)) is False
+    # Eurostat Geonomenclature codes
+    assert cc.convert(["FIN", "REU", "FRO", "CHE", "ZAF"], to="GEOnumeric") == [32, 372, 41, 39, 388]
+    assert cc.convert("32", src="GEOnumeric", to="ISO3") == "FIN"
 
 
 def test_fifa_ioc_mapping():
@@ -887,13 +1183,14 @@ def test_fifa_ioc_mapping():
     # Known differences between IOC and FIFA codes
     ioc_to_fifa_differences = {
         "ANT": "ATG",  # Antigua and Barbuda
+        "BAR": "BRB",  # Barbados
         "BRN": "BHR",  # Bahrain
         "BIZ": "BLZ",  # Belize
         "BUR": "BFA",  # Burkina Faso
         "IVB": "VGB",  # British Virgin Islands
         "CAF": "CTA",  # Central African Republic
         "ESA": "SLV",  # El Salvador
-        "GEQ": "EDQ",  # Equatorial Guinea
+        "GEQ": "EQG",  # Equatorial Guinea
         "GBS": "GNB",  # Guinea-Bissau
         "INA": "IDN",  # Indonesia
         "IRI": "IRN",  # Iran
@@ -903,6 +1200,7 @@ def test_fifa_ioc_mapping():
         "MGL": "MNG",  # Mongolia
         "NGR": "NGA",  # Nigeria
         "SLO": "SVN",  # Slovenia
+        "SUD": "SDN",  # Sudan
         "TTO": "TRI",  # Trinidad and Tobago
         "GBR": "ENG",  # UK uses England code in FIFA
         "ISV": "VIR",  # US Virgin Islands
@@ -947,6 +1245,26 @@ def test_fifa_ioc_mapping():
 
     # check Switzerland
     assert cc.convert("Switzerland", to="IOC") == "SUI", "Switzerland IOC code should be SUI"
+
+
+def test_logging_accessibility():
+    """Test that the logging module is accessible as documented."""
+    # Test that logging module is accessible
+    assert hasattr(coco, "logging"), "coco.logging should be accessible"
+
+    # Test that we can get the logger as documented in README
+    coco_logger = coco.logging.getLogger()
+    assert coco_logger is not None, "coco.logging.getLogger() should return a logger"
+
+    # Test that it's the standard logging module
+    assert coco.logging is logging, "coco.logging should be the standard logging module"
+
+    # Test that we can configure logging level as documented
+    original_level = coco_logger.level
+    coco_logger.setLevel(logging.CRITICAL)
+    assert coco_logger.level == logging.CRITICAL, "Should be able to set logger level"
+    # Restore original level
+    coco_logger.setLevel(original_level)
 
 
 #### RUN PYTEST USING THE BELLOW CODE

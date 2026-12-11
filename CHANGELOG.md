@@ -1,5 +1,42 @@
 # Changelog
 
+## 1.3.3_dev
+
+### Classifications
+
+- added IEA v2025 classification (#174)
+
+### Fixes
+
+- the ISO 3166 short name "Congo (the)" now matches CG (fixes #166)
+- fixed reading the country data with pandas 3.1, where the ISO2 code of Namibia ("NA") became a missing value (#179, fixes #180)
+- logging module accessible as `coco.logging` (#171)
+- fixed `get_correspondence_dict` (and the `coco UN`/`coco OECD` command line calls) for numeric classifications (UN, EURO, OECD with pandas 3) given as classA
+- `convert` returns nan for missing values in integer classifications (e.g. Kosovo to UNcode, most countries to EURO) with pandas < 3, as it already did with pandas 3, instead of raising a TypeError
+- `pandas_convert` failed with a ValueError for a series with a single unique value matching several countries
+- the `M49` alias for UNcode was never recognised (a `M49` column in additional data still takes precedence)
+- the "More than one regular expression match" warning is logged once per name instead of once per remaining regex
+- command line: the help text and README now state the actual default target (name_short); fixed typos in the help text; calling `coco` without arguments no longer prints an empty line after the help
+- Bulgaria adopted the euro on 2026-01-01 (EURO: 2026)
+- GWcode: Czechia 316, Vietnam 816 and Yemen 678 instead of the codes of the predecessor states (Czechoslovakia, Republic of Vietnam, Yemen People's Republic)
+- FIFA: Equatorial Guinea EQG (was EDQ), Barbados BRB and Sudan SDN (were the IOC codes BAR and SUD)
+- UNregion: Nauru is in Micronesia (was Polynesia), as in UN M49
+- Schengen: added Croatia (member since 2023), Bulgaria and Romania (members since 2025), removed the Faroe Islands and Greenland (not part of the Schengen area)
+- GEOnumeric: Finland 32 (was 31) and Réunion 372 (was 371), as in the Eurostat Geonomenclature (#165, by Albert Osei-Owusu)
+- Scotland, Wales and Northern Ireland are matched as United Kingdom (#160, by Karko93); New South Wales, Prince of Wales Island and Nova Scotia do not match
+
+### Development
+
+- `convert` indexes the country data once per call instead of once per name, which makes long conversions several times faster, with identical results (#177, by Simon van Lierde)
+- set minimum python version to 3.10
+- added CI tests for python 3.14 and 3.15
+- require jupyterlab 4 for development (jupyterlab 3 does not install on newer Pythons)
+- `poe fulltest` now fails on test and lint errors; fixed lint issues
+- license given as SPDX expression (`GPL-3.0-only`) in `pyproject.toml`, as the license table is deprecated in setuptools; removed the obsolete `setup.py`
+- the source distribution now includes the test data files and the changelog, so the test suite runs from the sdist
+- documentation: fixed broken links (build badge, UN members, Eurostat glossary), typos, wrong defaults in docstrings, added EURO to the list of classifications, removed stale references in AGENTS.md and CONTRIBUTING.md, removed commented-out code
+- CI: updated GitHub actions to Node 24 versions; the PyPI release workflow checks that the release tag matches the package version
+
 ## 1.3.2 - 20251022
 
 ### Classifications
