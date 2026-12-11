@@ -15,7 +15,7 @@
 - `convert` returns nan for missing values in integer classifications (e.g. Kosovo to UNcode, most countries to EURO) with pandas < 3, as it already did with pandas 3, instead of raising a TypeError
 - `pandas_convert` failed with a ValueError for a series with a single unique value matching several countries
 - the `M49` alias for UNcode was never recognised (a `M49` column in additional data still takes precedence)
-- the "More than one regular expression match" warning is logged once per name instead of once per remaining regex
+- the warning about more than one regular expression match is logged once per name instead of once per remaining regex
 - command line: the help text and README now state the actual default target (name_short); fixed typos in the help text; calling `coco` without arguments no longer prints an empty line after the help
 - Bulgaria adopted the euro on 2026-01-01 (EURO: 2026)
 - GWcode: Czechia 316, Vietnam 816 and Yemen 678 instead of the codes of the predecessor states (Czechoslovakia, Republic of Vietnam, Yemen People's Republic)
@@ -23,7 +23,11 @@
 - UNregion: Nauru is in Micronesia (was Polynesia), as in UN M49
 - Schengen: added Croatia (member since 2023), Bulgaria and Romania (members since 2025), removed the Faroe Islands and Greenland (not part of the Schengen area)
 - GEOnumeric: Finland 32 (was 31) and Réunion 372 (was 371), as in the Eurostat Geonomenclature (#165, by Albert Osei-Owusu)
-- Scotland, Wales and Northern Ireland are matched as United Kingdom (#160, by Karko93); New South Wales, Prince of Wales Island and Nova Scotia do not match
+- Scotland, Wales and Northern Ireland are matched as United Kingdom (#160, by Karko93, fixes #157); New South Wales, Prince of Wales Island and Nova Scotia do not match. Free text with another country and a place there named Scotland or Wales (e.g. "Wales, Alaska, United States") now gives two matches, as "New England, United States" already did
+- BACI: own column with the BACI country codes (CEPII, version 202601) instead of an alias for ISOnumeric. BACI uses the Comtrade codes for France (251), India (699), Norway (579), Switzerland (757) and the USA (842), Taiwan is 490 (Other Asia, nes), US Minor Outlying Islands 849, and territories which BACI reports within another country (e.g. Puerto Rico, Monaco, Liechtenstein) are empty (fixes #162)
+- United Kingdom: "gb"/"gbr" only matches when no letter is directly next to it (GB, GBR, GB_ENG, GB-SCT, en_GB, GBR2010), not within words such as Lyngby, Rugby or Gbarnga. Codes written together with other letters, e.g. UKGB, GBNI, GBLON or enGB, no longer match the United Kingdom (fixes #144)
+- the warnings of `convert` start with "country_converter:" and quote the name, so an empty name shows as `country_converter: '' not found in regex` (fixes #178)
+- README: the logging example silenced the root logger (and with that all warnings of the calling program); it now uses the `country_converter` logger (#178)
 
 ### Development
 
@@ -36,6 +40,7 @@
 - the source distribution now includes the test data files and the changelog, so the test suite runs from the sdist
 - documentation: fixed broken links (build badge, UN members, Eurostat glossary), typos, wrong defaults in docstrings, added EURO to the list of classifications, removed stale references in AGENTS.md and CONTRIBUTING.md, removed commented-out code
 - CI: updated GitHub actions to Node 24 versions; the PyPI release workflow checks that the release tag matches the package version
+- documentation: the regular expressions match country names anywhere in the string and are not meant for city names or free text (#144); `convert` from an aggregated classification gives one entry per country (#153, #168); `pandas_convert` returns the series unchanged if `src` and `to` are the same (#163)
 
 ## 1.3.2 - 20251022
 

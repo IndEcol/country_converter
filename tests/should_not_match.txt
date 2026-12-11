@@ -24,3 +24,12 @@ New South Wales
 Prince of Wales Island
 Nova Scotia
 New Scotland
+
+# 'gb' within place names - see #144
+Lyngby
+Rugby
+Gbarnga
+Gbadolite
+GBP
+UKGB
+GBNI

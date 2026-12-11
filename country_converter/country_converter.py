@@ -412,6 +412,7 @@ class CountryConverter:
             "UNmember",
             "obsolete",
             "GEOnumeric",
+            "BACI",
         ]
 
         def test_for_unique_names(df, data_name="passed dataframe", report_fun=log.error):
@@ -550,6 +551,11 @@ class CountryConverter:
         -------
         list or str, depending on enforce_list
 
+        A name in an aggregated classification (e.g. an EXIOBASE rest of
+        the world region or a continent) matches all countries in it, and
+        the result has one entry per country, including repeated values.
+        Use get_correspondence_dict for the mapping between classifications.
+
         """
         if exclude_prefix is None:
             exclude_prefix = ["excl\\w.*", "without", "w/o"]
@@ -593,7 +599,7 @@ class CountryConverter:
                     if ccregex.search(spec_name):
                         result_list.append(to_values[ind_regex][0])
                 if len(result_list) > 1:
-                    log.warning(f"More than one regular expression match for {spec_name}")
+                    log.warning(f"country_converter: more than one regular expression match for {spec_name!r}")
 
             else:
                 if src_format not in match_cols:
@@ -614,7 +620,7 @@ class CountryConverter:
                 result_list = [etr[0] for etr in to_values[mask]]
 
             if len(result_list) == 0:
-                log.warning(f"{spec_name} not found in {src_format}")
+                log.warning(f"country_converter: {spec_name!r} not found in {src_format}")
                 _fillin = not_found or spec_name
                 outlist[ind_names] = [_fillin] if enforce_list else _fillin
             else:
@@ -660,6 +666,10 @@ class CountryConverter:
         can be very significant. The longer the series, the more significant the
         improvement. Note that if the series contains mostly unique values, more
         memory will be used, compared to the convert method.
+
+        If `src` and `to` are the same string, the series is returned
+        unchanged, without checking or normalising the values. To check or
+        normalise codes, use src=None or the convert method.
 
         Parameters
         ----------
@@ -819,7 +829,7 @@ class CountryConverter:
             "name_short": ["short", "short_name", "name", "names"],
             "name_official": ["official", "long_name", "long"],
             "UNcode": ["un", "unnumeric"],
-            "ISOnumeric": ["isocode", "baci", "unido"],
+            "ISOnumeric": ["isocode", "unido"],
             "FAOcode": ["fao", "faonumeric"],
             "EXIO3": ["exio_hybrid_3", "exio_hybrid_3_cons"],
         }

@@ -74,6 +74,11 @@ input format is determined automatically, based on ISO two letter, ISO
 three letter, ISO numeric or regular expression matching. In case of any
 ambiguity, the source format can be specified with the parameter 'src'.
 
+The regular expressions find a country name anywhere in the given string,
+so that e.g. 'Peruvian' or 'Republic of Peru (the)' match Peru. coco is
+therefore not meant for converting city names, addresses or other free text:
+'Perugia' also matches Peru.
+
 In case of multiple conversion, better performance can be achieved by
 instantiating a single CountryConverter object for all conversions:
 
@@ -189,6 +194,13 @@ use:
 cc.get_correspondence_dict('EU27', 'ISO2', replace_nan='NonEU')
 ```
 
+Note that `convert` from an aggregated classification (e.g. an EXIOBASE
+rest of the world region or a continent) gives one entry for each country
+in the aggregate, including repeated values: `coco.convert('WA',
+src='EXIO3', to='EXIO3_3L')` returns `'WWA'` once for each country in this
+region. Use `get_correspondence_dict` to get the mapping between two
+classifications.
+
 The regular expressions can also be used to match any list of countries
 to any other. For example:
 
@@ -210,14 +222,18 @@ import logging
 import country_converter as coco
 logging.basicConfig(level=logging.INFO)
 coco.convert("asdf")
-# WARNING:country_converter.country_converter:asdf not found in regex
+# WARNING:country_converter.country_converter:country_converter: 'asdf' not found in regex
 # Out: 'not found'
 
-coco_logger = coco.logging.getLogger()
-coco_logger.setLevel(logging.CRITICAL)
+coco_logger = coco.logging.getLogger("country_converter")
+coco_logger.setLevel(logging.ERROR)
 coco.convert("asdf")
 # Out: 'not found'
 ```
+
+The logger of coco is named `country_converter`, so this silences only the
+warnings of coco. Calling `logging.getLogger()` without a name would change
+the root logger and silence all warnings of your program.
 
 See the IPython Notebook
 ([country_converter_examples.ipynb](http://nbviewer.ipython.org/github/IndEcol/country_converter/blob/master/doc/country_converter_examples.ipynb))
@@ -423,7 +439,7 @@ Data sources below for further information):
 36. [GWcode](https://www.tandfonline.com/doi/abs/10.1080/03050629908434958) - Gleditsch & Ward numerical codes as published in https://www.andybeger.com/states/articles/statelists.html
 37. CC41 - common classification for MRIOs (list of countries found in all public MRIOs)
 38. [IOC](https://en.wikipedia.org/wiki/List_of_IOC_country_codes) - International Olympic Committee (IOC) country codes
-39. [BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) - BACI: International Trade Database at the Product-Level
+39. [BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) - BACI: International Trade Database at the Product-Level (country codes of BACI version 202601; Taiwan as 490 'Other Asia, nes', US Minor Outlying Islands as 849 'US Misc. Pacific Isds'; territories which BACI reports within another country are empty)
 40. [UNIDO](https://stat.unido.org/portal/dataset/getDataset/COUNTRY_PROFILE) - UNIDO INDSTAT database
 41. [EXIOBASE hybrid 3](https://zenodo.org/records/10148587) classification
 42. [EXIOBASE hybrid 3 consequential](https://zenodo.org/records/13926939) classification
