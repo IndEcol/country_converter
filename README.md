@@ -431,7 +431,7 @@ Data sources below for further information):
 44. [FIFA](https://en.wikipedia.org/wiki/List_of_FIFA_country_codes) List of FIFA country codes 
 45. [IEA v2025](https://www.iea.org/data-and-statistics/data-product/world-energy-balances#documentation) Country classification used in IEA World Extended Energy Balances for v2025 of the dataset.
 46. [EURO](https://en.wikipedia.org/wiki/Euro_area) - Euro area membership (year of euro adoption)
-47. [Factiva](https://developer.dowjones.com/documents/site-docs-factiva_feeds-workflows-factiva_taxonomy_feed) Dow Jones Factiva location classification
+47. [Factiva](https://github.com/dowjones/factiva-analytics-python/tree/main/src/factiva/analytics/common) - Dow Jones Factiva region codes for countries (see Data sources below)
 
 Coco contains official recognised codes as well as non-standard codes
 for disputed or dissolved countries. To restrict the set to only the
@@ -503,6 +503,17 @@ Switzerland is not part of the EEA but member of the single market.
 The Global Burden of Disease country codes were extracted from the [GBD
 code book available
 here.](https://ghdx.healthdata.org/sites/default/files/ihme_query_tool/IHME_GBD_2019_CODEBOOK.zip)
+
+The Factiva region codes are taken from the files `factiva-countries.csv`
+and `regions-hrchy.csv` in Dow Jones'
+[factiva-analytics-python](https://github.com/dowjones/factiva-analytics-python)
+repository, which is published under the
+[MIT License](https://github.com/dowjones/factiva-analytics-python/blob/main/LICENSE)
+(Copyright (c) 2020 Dow Jones; a copy is in
+[licenses/factiva-analytics-python-MIT.txt](https://github.com/IndEcol/country_converter/blob/master/licenses/factiva-analytics-python-MIT.txt)).
+Countries and territories without a code in these files are left empty.
+Factiva and Dow Jones are trademarks of Dow Jones & Company, Inc.; coco is
+not affiliated with or endorsed by Dow Jones.
 
 ## Communication, issues, bugs and enhancements
 
