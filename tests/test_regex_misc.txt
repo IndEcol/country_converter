@@ -18,7 +18,9 @@ Bonaire, Saint Eustatius and Saba	bonaire
 Bonaire, Saint Eustatius and Saba	Bonaire and Saint Eustatius
 Bonaire, Saint Eustatius and Saba	Caribian Netherlands
 Botswana	Botsuana
+Australia	New South Wales, Australia
 Cabo Verde	Cape Verde
+Canada	Prince of Wales Island, Canada
 Cayman Islands	Cayman Isds
 Central African Republic	Central African Rep.
 Christmas Island	Christmas Isds
@@ -143,6 +145,12 @@ Turks and Caicos Islands	Turks and Caicos Isds
 United Kingdom	UK
 United Kingdom	england
 United Kingdom	England
+United Kingdom	Scotland
+United Kingdom	Wales
+United Kingdom	Northern Ireland
+United Kingdom	North Ireland
+United Kingdom	Wales, UK
+United Kingdom	Scotland (UK)
 United States	USA
 United States	United States of America
 Vatican	Holy See (Vatican City State)

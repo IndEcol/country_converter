@@ -18,3 +18,9 @@ Georgia (US state)
 New Holland
 Belgium and Luxembourg
 Zealand
+
+# Regions named like parts of the United Kingdom - see #160
+New South Wales
+Prince of Wales Island
+Nova Scotia
+New Scotland

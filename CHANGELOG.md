@@ -23,6 +23,7 @@
 - UNregion: Nauru is in Micronesia (was Polynesia), as in UN M49
 - Schengen: added Croatia (member since 2023), Bulgaria and Romania (members since 2025), removed the Faroe Islands and Greenland (not part of the Schengen area)
 - GEOnumeric: Finland 32 (was 31) and Réunion 372 (was 371), as in the Eurostat Geonomenclature (#165, by Albert Osei-Owusu)
+- Scotland, Wales and Northern Ireland are matched as United Kingdom (#160, by Karko93); New South Wales, Prince of Wales Island and Nova Scotia do not match
 
 ### Development
 
