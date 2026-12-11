@@ -640,6 +640,10 @@ def test_regex_warnings(caplog):
     # for rec in caplog.records:
     coco.convert("abc", src="regex")
     assert "not found in regex" in caplog.text
+    caplog.clear()
+    # empty names are visible in the message (#178)
+    coco.convert("", src="regex")
+    assert "country_converter: '' not found in regex" in caplog.text
 
 
 def test_multiple_match_warning_once(caplog):
@@ -648,7 +652,7 @@ def test_multiple_match_warning_once(caplog):
     with caplog.at_level(logging.WARNING, logger="country_converter"):
         assert cc.convert("Austria Germany", to="ISO3") == ["AUT", "DEU"]
     msgs = [r.getMessage() for r in caplog.records]
-    assert msgs.count("More than one regular expression match for Austria Germany") == 1
+    assert msgs.count("country_converter: more than one regular expression match for 'Austria Germany'") == 1
 
 
 def test_cli_output(capsys):
@@ -1097,7 +1101,7 @@ def test_CC41_output():
 
 
 def test_BACI():
-    """Test BACI country codes."""
+    """Test BACI country codes (CEPII country_codes_V202601.csv)."""
     cc = coco.CountryConverter()
 
     some_names = [
@@ -1113,6 +1117,27 @@ def test_BACI():
     baci_codes = cc.convert(names=some_names, to="baci")
     isonumeric_codes = cc.convert(names=some_names, to="ISOnumeric")
     assert baci_codes == isonumeric_codes
+
+    # BACI uses the Comtrade codes, not ISO numeric, for these (#162)
+    names = ["France", "India", "Norway", "Switzerland", "USA", "Taiwan"]
+    assert cc.convert(names, to="BACI") == [251, 699, 579, 757, 842, 490]
+    assert cc.convert(names, to="baci") == [251, 699, 579, 757, 842, 490]
+    assert cc.convert([251, 699, 579, 757, 842, 490], src="BACI", to="ISO3") == [
+        "FRA",
+        "IND",
+        "NOR",
+        "CHE",
+        "USA",
+        "TWN",
+    ]
+    # territories reported within another country have no own BACI code
+    assert pd.isna(cc.convert("Puerto Rico", to="BACI"))
+    assert pd.isna(cc.convert("Monaco", to="BACI"))
+    assert cc.convert(250, src="BACI", to="ISO3") == "not found"
+    # every code belongs to one country, so codes convert back unambiguously
+    for include_obsolete in (False, True):
+        codes = coco.CountryConverter(include_obsolete=include_obsolete).data.BACI.dropna()
+        assert codes.is_unique
 
 
 def test_UNIDO():
@@ -1243,7 +1268,7 @@ def test_logging_accessibility():
     assert hasattr(coco, "logging"), "coco.logging should be accessible"
 
     # Test that we can get the logger as documented in README
-    coco_logger = coco.logging.getLogger()
+    coco_logger = coco.logging.getLogger("country_converter")
     assert coco_logger is not None, "coco.logging.getLogger() should return a logger"
 
     # Test that it's the standard logging module
@@ -1251,8 +1276,11 @@ def test_logging_accessibility():
 
     # Test that we can configure logging level as documented
     original_level = coco_logger.level
-    coco_logger.setLevel(logging.CRITICAL)
-    assert coco_logger.level == logging.CRITICAL, "Should be able to set logger level"
+    root_level = logging.getLogger().level
+    coco_logger.setLevel(logging.ERROR)
+    assert coco_logger.level == logging.ERROR, "Should be able to set logger level"
+    # silences coco only, not the root logger of the application
+    assert logging.getLogger().level == root_level
     # Restore original level
     coco_logger.setLevel(original_level)
 

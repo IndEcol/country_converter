@@ -151,6 +151,14 @@ United Kingdom	Northern Ireland
 United Kingdom	North Ireland
 United Kingdom	Wales, UK
 United Kingdom	Scotland (UK)
+United Kingdom	GB
+United Kingdom	GBR
+United Kingdom	GB_ENG
+United Kingdom	GBR_2010
+United Kingdom	EXIO_GB
+United Kingdom	GB-SCT
+Denmark	Lyngby, Denmark
+Liberia	Gbarnga, Liberia
 United States	USA
 United States	United States of America
 Vatican	Holy See (Vatican City State)
