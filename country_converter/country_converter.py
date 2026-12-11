@@ -1,6 +1,7 @@
 """country_converter - Classification converter for countries."""
 
 import argparse
+import functools
 import io
 import logging
 import os
@@ -10,13 +11,63 @@ from collections import OrderedDict
 
 import numpy as np
 import pandas as pd
-from pandas._libs.parsers import STR_NA_VALUES
+
+try:
+    from pandas._libs.parsers import STR_NA_VALUES
+except ImportError:  # pragma: no cover - private in pandas, the default NA values of pandas 3.1
+    STR_NA_VALUES = {
+        *("-1.#IND", "1.#QNAN", "1.#IND", "-1.#QNAN", "#N/A N/A", "#N/A", "N/A", "n/a", "NA", "<NA>"),
+        *("#NA", "NULL", "null", "NaN", "-NaN", "nan", "-nan", "None", ""),
+    }
 
 from country_converter.version import __version__
 
 COUNTRY_DATA_FILE = os.path.join(os.path.split(os.path.abspath(__file__))[0], "country_data.tsv")
 
+# Default prefixes which exclude the rest of a name, e.g. "China excl. Hong Kong"
+DEFAULT_EXCLUDE_PREFIX = ["(?i:excl[\\w.].*)", "(?i:without)", "(?i:w/o)"]
+
 log = logging.getLogger(__name__)
+
+# The parsed default country data file, keyed by (modification time, size) of the file
+_default_data_cache: dict[tuple[int, int], pd.DataFrame] = {}
+
+
+@functools.lru_cache(maxsize=4096)
+def _compile_regex(pattern):
+    """Compile a country regex (case insensitive), cached across instances.
+
+    A leading '.*' does not change which strings re.search finds, but makes the
+    search scan the rest of the string from every position. It is therefore
+    removed before compiling.
+    """
+    if pattern.startswith(".*") and not pattern.startswith((".*?", ".*+")):
+        pattern = pattern[2:]
+    return re.compile(pattern, re.IGNORECASE)
+
+
+def _iso2_lookup_table(iso2_codes):
+    """Build a dict lower case code -> row numbers for the ISO2 regexes.
+
+    Returns None if a regex is not a plain code or an alternation of anchored
+    codes (e.g. ^GB$|^UK$), then convert falls back to the regex search.
+    """
+    lookup = {}
+    for row, entry in enumerate(iso2_codes):
+        if not isinstance(entry, str) or entry == "":
+            continue
+        for part in entry.split("|"):
+            anchored = part.startswith("^") and part.endswith("$")
+            code = part[1:-1] if anchored else part
+            if not (code.isascii() and code.isalnum()) or (not anchored and len(code) < 2):
+                return None
+            # a plain code is searched within the name, for a two letter name
+            # only a two letter code can match, and then only if it is the same
+            if anchored or len(code) == 2:
+                rows = lookup.setdefault(code.lower(), [])
+                if row not in rows:
+                    rows.append(row)
+    return lookup
 
 
 def agg_conc(
@@ -95,6 +146,8 @@ def agg_conc(
     if type(original_countries) is str:
         original_countries_class = original_countries_class or original_countries
         original_countries = coco.data[original_countries].to_numpy()
+    elif len(original_countries) == 0:
+        original_countries_class = original_countries_class or "name_short"
     else:
         original_countries_class = original_countries_class or coco._get_input_format_from_name(original_countries[0])
 
@@ -138,6 +191,8 @@ def agg_conc(
             if log_missing_countries:
                 log_missing_countries(country)
 
+    if as_dataframe and not correspond:
+        return pd.DataFrame(columns=["original", "aggregated"])
     if as_dataframe:
         correspond = pd.DataFrame.from_dict(correspond, orient="index").reset_index()
         correspond.columns = ["original", "aggregated"]
@@ -221,7 +276,7 @@ def match(
 
         if len(match_dict_a[name_a]) == 0:
             log.warning(f"Could not identify {name_a} in list_a")
-            _not_found_entry = name_a if not not_found else not_found
+            _not_found_entry = name_a if not_found is None else not_found
             name_dict_a[name_a].append(_not_found_entry)
             if not enforce_sublist:
                 name_dict_a[name_a] = name_dict_a[name_a][0]
@@ -230,8 +285,8 @@ def match(
         if len(match_dict_a[name_a]) > 1:
             log.warning(f"Multiple matches for name {name_a} in list_a")
 
+        b_matches = 0
         for match_case in match_dict_a[name_a]:
-            b_matches = 0
             for name_b in list_b:
                 if match_case.search(name_b):
                     b_matches += 1
@@ -239,7 +294,7 @@ def match(
 
         if b_matches == 0:
             log.warning(f"Could not find any correspondence for {name_a} in list_b")
-            _not_found_entry = name_a if not not_found else not_found
+            _not_found_entry = name_a if not_found is None else not_found
             name_dict_a[name_a].append(_not_found_entry)
 
         if b_matches > 1:
@@ -352,6 +407,8 @@ class CountryConverter:
                 list of excluded countries
 
         """
+        if not exclude_prefix:
+            return {"clean_name": name, "excluded_countries": []}
         excluder = re.compile("|".join(exclude_prefix))
         split_entries = excluder.split(name)
         return {"clean_name": split_entries[0], "excluded_countries": split_entries[1:]}
@@ -421,6 +478,12 @@ class CountryConverter:
                     report_fun(f"Duplicated values in column {name_entry} of {data_name}")
 
         def data_loader(data):
+            cache_key = None
+            if isinstance(data, str) and os.path.abspath(data) == COUNTRY_DATA_FILE:
+                stat = os.stat(COUNTRY_DATA_FILE)
+                cache_key = (stat.st_mtime_ns, stat.st_size)
+                if cache_key in _default_data_cache:
+                    return _default_data_cache[cache_key].copy()
             if isinstance(data, pd.DataFrame):
                 ret = data
                 test_for_unique_names(data)
@@ -449,6 +512,9 @@ class CountryConverter:
                 )
                 ret = ret.astype({col: "Int64" for col in ret.columns if col in must_be_int})
                 test_for_unique_names(ret, data_name)
+            if cache_key is not None:
+                _default_data_cache.clear()
+                _default_data_cache[cache_key] = ret.copy()
             return ret
 
         basic_df = data_loader(country_data)
@@ -474,25 +540,44 @@ class CountryConverter:
             self.data = self.data.drop_duplicates(subset=[name_entry], keep="last")
 
         self.data = self.data.reset_index(drop=True)
-        self.regexes = [re.compile(entry, re.IGNORECASE) for entry in self.data.regex]
-        self.iso2_regexes = [re.compile(entry, re.IGNORECASE) for entry in self.data.ISO2]
+        self.regexes = [_compile_regex(entry) for entry in self.data.regex]
+        # Empty ISO2 entries (e.g. obsolete countries without code) would match
+        # every name, they are skipped (None)
+        self.iso2_regexes = [
+            _compile_regex(entry) if isinstance(entry, str) and entry != "" else None for entry in self.data.ISO2
+        ]
+        self._iso2_lookup = _iso2_lookup_table(self.data.ISO2)
 
-        # the following section adds shortcuts to all classifications to the
-        # class.
-        def fun_provider(df, datacol):
-            def fun_provided(to):
-                ret = df.loc[:, [to, datacol]].dropna()
-                if to in ["ISO2", "ISO3"]:
-                    ret.loc[:, to] = (
-                        ret.loc[:, to].str.split("|").apply(lambda x: "".join(c for c in x[0] if c.isalnum()))
-                    )
-                return ret
+    # Shortcuts to all classifications, e.g. cc.EU28 and cc.EU28as('ISO3'),
+    # built on first access.
+    def __getattr__(self, name):
+        """Provide the classification shortcuts (cc.EU28, cc.EU28as)."""
+        data = self.__dict__.get("data")
+        if data is not None and not name.startswith("__"):
+            if name in data.columns:
+                value = data.loc[:, ["name_short", name]].dropna()
+                self.__dict__[name] = value
+                return value
+            if name.endswith("as") and name[:-2] in data.columns:
+                value = self._classification_as(data, name[:-2])
+                self.__dict__[name] = value
+                return value
+        raise AttributeError(f"{type(self).__name__!r} object has no attribute {name!r}")
 
-            return fun_provided
+    def __dir__(self):
+        """Include the classification shortcuts."""
+        cols = [str(col) for col in self.__dict__.get("data", pd.DataFrame()).columns]
+        return sorted({*super().__dir__(), *cols, *(col + "as" for col in cols)})
 
-        for col in self.data.columns:
-            self.__setattr__(col, self.data.loc[:, ["name_short", col]].dropna())
-            self.__setattr__(col + "as", fun_provider(self.data, col))
+    @staticmethod
+    def _classification_as(df, datacol):
+        def fun_provided(to):
+            ret = df.loc[:, [to, datacol]].dropna()
+            if to in ["ISO2", "ISO3"]:
+                ret.loc[:, to] = ret.loc[:, to].str.split("|").apply(lambda x: "".join(c for c in x[0] if c.isalnum()))
+            return ret
+
+        return fun_provided
 
     def convert(
         self,
@@ -545,7 +630,8 @@ class CountryConverter:
             These prefixes and everything following will not be converted.
             E.g. 'Asia excluding China' becomes 'Asia' and
             'China excluding Hong Kong' becomes 'China' prior to conversion
-            Default: ['excl\\w.*', 'without', 'w/o'])
+            Default: DEFAULT_EXCLUDE_PREFIX, i.e. 'excl...' (also 'excl.'),
+            'without' and 'w/o', case insensitive)
 
         Returns
         -------
@@ -558,9 +644,10 @@ class CountryConverter:
 
         """
         if exclude_prefix is None:
-            exclude_prefix = ["excl\\w.*", "without", "w/o"]
+            exclude_prefix = DEFAULT_EXCLUDE_PREFIX
+        excluder = re.compile("|".join(exclude_prefix)) if exclude_prefix else None
 
-        if not isinstance(names, (str, int)):
+        if not isinstance(names, (str, int, np.integer)):
             try:
                 names = list(names)
             except TypeError as e:
@@ -572,12 +659,15 @@ class CountryConverter:
         outlist = names.copy()
 
         to = [self._validate_input_para(to, self.data.columns.tolist())]
-
-        exclude_split = {name: self._separate_exclude_cases(name, exclude_prefix) for name in names}
+        to_iso = to[0].lower() in ["iso2", "iso3"]
 
         # Look up the target column once. Indexing the DataFrame for every name took
         # most of the run time.
         to_values = self.data[to].to_numpy()
+        # per call caches: rows matching a (name, source), output value of a row,
+        # and the lookup tables of the source columns
+        matched_rows = {}
+        out_values = {}
         match_cols = {}
 
         # Only check src when there are names, so an empty list still returns [].
@@ -585,62 +675,28 @@ class CountryConverter:
             src = self._validate_input_para(src, self.data.columns.tolist())
 
         for ind_names, current_name in enumerate(names):
-            spec_name = exclude_split[current_name]["clean_name"]
+            spec_name = excluder.split(current_name)[0] if excluder else current_name
 
             src_format = self._get_input_format_from_name(spec_name) if src is None else src
 
-            if src_format.lower() in ["regex", "iso2"]:
-                result_list = []
-                if src_format.lower() == "iso2":
-                    regexes = self.iso2_regexes
-                elif src_format.lower() == "regex":
-                    regexes = self.regexes
-                for ind_regex, ccregex in enumerate(regexes):
-                    if ccregex.search(spec_name):
-                        result_list.append(to_values[ind_regex][0])
-                if len(result_list) > 1:
-                    log.warning(f"country_converter: more than one regular expression match for {spec_name!r}")
+            key = (spec_name, src_format)
+            if key not in matched_rows:
+                matched_rows[key] = self._matching_rows(spec_name, src_format, match_cols)
+            rows = matched_rows[key]
 
-            else:
-                if src_format not in match_cols:
-                    cleaned = self.data[src_format].astype(str).str.replace("\\..*", "", regex=True)
-                    # Comparing lower-cased strings matches the old regex only for plain
-                    # ASCII without newlines. With IGNORECASE, re also reads the long s
-                    # (U+017F) as "s" and the dotted capital I (U+0130) as "i", and
-                    # str.lower() doesn't, so other text keeps the regex.
-                    plain = cleaned.map(lambda v: not isinstance(v, str) or (v.isascii() and "\n" not in v)).all()
-                    match_cols[src_format] = (cleaned, cleaned.str.lower().to_numpy(), plain)
-                cleaned, lowered, plain = match_cols[src_format]
-                if plain and spec_name.isascii():
-                    mask = lowered == spec_name.lower()
-                else:
-                    mask = cleaned.str.contains(
-                        "^" + re.escape(spec_name) + "$", flags=re.IGNORECASE, na=False
-                    ).to_numpy()
-                result_list = [etr[0] for etr in to_values[mask]]
+            if len(rows) > 1 and src_format.lower() in ["regex", "iso2"]:
+                log.warning(f"country_converter: more than one regular expression match for {spec_name!r}")
 
-            if len(result_list) == 0:
+            if len(rows) == 0:
                 log.warning(f"country_converter: {spec_name!r} not found in {src_format}")
-                _fillin = not_found or spec_name
+                _fillin = spec_name if not_found is None else not_found
                 outlist[ind_names] = [_fillin] if enforce_list else _fillin
             else:
                 outlist[ind_names] = []
-                for etr in result_list:
-                    if to[0].lower() in ["iso2", "iso3"]:
-                        # remove regex characters from output
-                        etr = "".join(c for c in etr.split("|")[0] if c.isalnum()).upper()
-
-                    try:
-                        conv_etr = int(etr)
-                    except ValueError:
-                        conv_etr = etr
-                    except TypeError:
-                        # missing value in a nullable integer column (pd.NA
-                        # with pandas < 3), return nan as for float columns
-                        if not (pd.api.types.is_scalar(etr) and pd.isna(etr)):
-                            raise
-                        conv_etr = np.float64("nan")
-                    outlist[ind_names].append(conv_etr)
+                for row in rows:
+                    if row not in out_values:
+                        out_values[row] = self._output_value(to_values[row][0], to_iso)
+                    outlist[ind_names].append(out_values[row])
 
                 if len(outlist[ind_names]) == 1 and enforce_list is False:
                     outlist[ind_names] = outlist[ind_names][0]
@@ -649,6 +705,65 @@ class CountryConverter:
             return outlist[0]
         else:
             return outlist
+
+    def _matching_rows(self, spec_name, src_format, match_cols):
+        """Return the row numbers of the data matching spec_name in src_format."""
+        if src_format.lower() == "iso2":
+            if self._iso2_lookup is not None and len(spec_name) == 2 and spec_name.isascii() and spec_name.isalnum():
+                return self._iso2_lookup.get(spec_name.lower(), [])
+            return [row for row, ccregex in enumerate(self.iso2_regexes) if ccregex and ccregex.search(spec_name)]
+        if src_format.lower() == "regex":
+            return [row for row, ccregex in enumerate(self.regexes) if ccregex.search(spec_name)]
+
+        if src_format not in match_cols:
+            match_cols[src_format] = self._lookup_table(src_format)
+        cleaned, index, plain = match_cols[src_format]
+        if plain and spec_name.isascii():
+            return index.get(spec_name.lower(), [])
+        mask = cleaned.str.contains("^" + re.escape(spec_name) + "$", flags=re.IGNORECASE, na=False).to_numpy()
+        return np.flatnonzero(mask).tolist()
+
+    def _lookup_table(self, src_format):
+        """Return the cleaned values, a dict value -> rows and if all values are plain.
+
+        The table is kept for further calls as long as the column is unchanged
+        (cc.data can be changed by the user).
+        """
+        column = self.data[src_format]
+        cache = self.__dict__.setdefault("_lookup_cache", {})
+        cached = cache.get(src_format)
+        if cached is not None and cached[0] is self.data and cached[1].equals(column):
+            return cached[2]
+
+        # the numbers of float columns (e.g. 1961.0) are compared without the decimals
+        cleaned = column.map(lambda v: re.sub("\\..*", "", str(v)) if isinstance(v, float) else str(v))
+        # Comparing lower-cased strings matches the old regex only for plain
+        # ASCII without newlines. With IGNORECASE, re also reads the long s
+        # (U+017F) as "s" and the dotted capital I (U+0130) as "i", and
+        # str.lower() doesn't, so other text keeps the regex.
+        plain = all(v.isascii() and "\n" not in v for v in cleaned)
+        index = {}
+        for row, value in enumerate(cleaned):
+            index.setdefault(value.lower(), []).append(row)
+        cache[src_format] = (self.data, column.copy(), (cleaned, index, plain))
+        return cleaned, index, plain
+
+    @staticmethod
+    def _output_value(etr, to_iso):
+        """Convert a value of the data to the output of convert."""
+        if to_iso:
+            # remove regex characters from output
+            etr = "".join(c for c in etr.split("|")[0] if c.isalnum()).upper()
+        try:
+            return int(etr)
+        except ValueError:
+            return etr
+        except TypeError:
+            # missing value in a nullable integer column (pd.NA
+            # with pandas < 3), return nan as for float columns
+            if not (pd.api.types.is_scalar(etr) and pd.isna(etr)):
+                raise
+            return np.float64("nan")
 
     def pandas_convert(
         self,
@@ -702,7 +817,8 @@ class CountryConverter:
             These prefixes and everything following will not be converted.
             E.g. 'Asia excluding China' becomes 'Asia' and
             'China excluding Hong Kong' becomes 'China' prior to conversion
-            Default: ['excl\\w.*', 'without', 'w/o'])
+            Default: DEFAULT_EXCLUDE_PREFIX, i.e. 'excl...' (also 'excl.'),
+            'without' and 'w/o', case insensitive)
 
         Returns
         -------
@@ -735,7 +851,9 @@ class CountryConverter:
         # Create a correspondence dictionary
         mapping = pd.Series(converted, index=s_unique).to_dict()
 
-        return series.map(mapping).fillna(series if not_found is None else not_found)
+        # every value of the series is in mapping, a missing value in the result
+        # is a missing value in the target classification (as in convert)
+        return series.map(mapping)
 
     @property
     def valid_class(self):
@@ -748,7 +866,7 @@ class CountryConverter:
         return [
             cname
             for cname in self.data.columns
-            if not (self.data[cname].dropna().duplicated().any() or cname == "obsolete")
+            if not (self.data[cname].replace("", np.nan).dropna().duplicated().any() or cname == "obsolete")
         ]
 
     def get_correspondence_dict(self, classA, classB, restrict=None, replace_numeric=True, replace_nan=None):
@@ -787,26 +905,33 @@ class CountryConverter:
             items: list of corresponding entries in classB or None
 
         """
-        if restrict is None:
-            df_corr = self.data.loc[:, [classA, classB]].copy()
-        else:
-            df_corr = self.data[restrict].loc[:, [classA, classB]].copy()
+        data = self.data if restrict is None else self.data[restrict]
+        # internal column names, classA and classB can be the same classification
+        col_a, col_b = "classA", "classB"
+        df_corr = pd.DataFrame({col_a: data[classA], col_b: data[classB]})
+
+        def replace_with_name(col, name):
+            # numeric (e.g. Int64) columns can not hold the column name
+            values = df_corr[col].astype("object")
+            values[~df_corr[col].isna()] = name
+            values[df_corr[col].isna()] = None
+            df_corr[col] = values
 
         if replace_nan:
-            df_corr.loc[:, classA] = df_corr.loc[:, classA].fillna(replace_nan)
+            if df_corr[col_a].dtype.kind in "bifc":
+                # numeric columns can not hold the string, the values of classA are kept
+                df_corr[col_a] = df_corr[col_a].astype("object")
+            df_corr[col_a] = df_corr[col_a].fillna(replace_nan)
 
         if replace_numeric:
-            if df_corr[classB].dtype.kind in "bifc":
-                df_corr = df_corr.astype("object")
-                df_corr.loc[~df_corr[classB].isna(), classB] = classB
-                df_corr.loc[df_corr[classB].isna(), classB] = None
-            if df_corr[classA].dtype.kind in "bifc":
-                # numeric (e.g. Int64) columns can not hold the column name
-                df_corr[classA] = df_corr[classA].astype("object")
-                df_corr.loc[~df_corr[classA].isna(), classA] = classA
-                df_corr.loc[df_corr[classA].isna(), classA] = None
+            if df_corr[col_b].dtype.kind in "bifc":
+                # the values of classA are kept (e.g. the UN codes for UNcode to OECD)
+                df_corr[col_a] = df_corr[col_a].astype("object")
+                replace_with_name(col_b, classB)
+            elif df_corr[col_a].dtype.kind in "bifc":
+                replace_with_name(col_a, classA)
 
-        result = df_corr.groupby(classA).agg(lambda x: list(x.unique())).to_dict()[classB]
+        result = df_corr.groupby(col_a).agg(lambda x: list(x.unique())).to_dict()[col_b]
 
         return result
 
@@ -1007,7 +1132,7 @@ def main():
         name = args.names[0]
 
         if name in coco.data.columns:
-            res = coco.get_correspondence_dict(name, args.to)
+            res = coco.get_correspondence_dict(name, coco._validate_input_para(args.to, coco.data.columns))
             for k, v in res.items():
                 if len(res.keys()) > 1:
                     print(k + ": ", end="")
