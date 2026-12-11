@@ -189,8 +189,8 @@ def test_code_lookup_case_insensitive():
     assert cc.convert("40", src="UNcode", to="ISO3") == "AUT"
     assert cc.convert("côte d'ivoire", src="name_short") == "CIV"
     # re matches these to ASCII letters, str.lower() doesn't
-    assert cc.convert("ſwitzerland", src="name_short") == "CHE"
-    assert cc.convert("Türkİye", src="name_short") == "TUR"
+    assert cc.convert("\u017fwitzerland", src="name_short") == "CHE"
+    assert cc.convert("T\u00fcrk\u0130ye", src="name_short") == "TUR"
 
 
 STRING_COLUMNS = [

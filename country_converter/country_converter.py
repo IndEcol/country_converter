@@ -599,8 +599,9 @@ class CountryConverter:
                 if src_format not in match_cols:
                     cleaned = self.data[src_format].astype(str).str.replace("\\..*", "", regex=True)
                     # Comparing lower-cased strings matches the old regex only for plain
-                    # ASCII without newlines. With IGNORECASE, re also reads "ſ" as "s"
-                    # and "İ" as "i", and str.lower() doesn't, so other text keeps the regex.
+                    # ASCII without newlines. With IGNORECASE, re also reads the long s
+                    # (U+017F) as "s" and the dotted capital I (U+0130) as "i", and
+                    # str.lower() doesn't, so other text keeps the regex.
                     plain = cleaned.map(lambda v: not isinstance(v, str) or (v.isascii() and "\n" not in v)).all()
                     match_cols[src_format] = (cleaned, cleaned.str.lower().to_numpy(), plain)
                 cleaned, lowered, plain = match_cols[src_format]
