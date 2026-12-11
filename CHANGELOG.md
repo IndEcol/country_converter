@@ -5,6 +5,7 @@
 ### Classifications
 
 - added IEA v2025 classification (#174)
+- added Factiva (Dow Jones) region codes, taken from Dow Jones' MIT-licensed factiva-analytics-python repository (#175, by belisards)
 
 ### Fixes
 

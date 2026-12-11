@@ -983,6 +983,30 @@ def test_IOC():
     assert cc.convert("Yemen", to="IOC") == cc.convert("Yemen", to="ISO3")
 
 
+def test_Factiva():
+    """Test Factiva (Dow Jones) region codes."""
+    cc = coco.CountryConverter()
+    assert "GFR" == cc.convert("Germany", to="Factiva")
+    assert "BRAZ" == cc.convert("Brazil", to="Factiva")
+    assert "JAP" == cc.convert("Japan", to="Factiva")
+    assert "USA" == cc.convert("United States", to="Factiva")
+    assert "SGSSI" == cc.convert("South Georgia", to="Factiva")
+    assert "VI" == cc.convert("US Virgin Islands", to="Factiva")
+    # no own Factiva code: left empty instead of using the code of the parent
+    assert pd.isna(cc.convert("Åland Islands", to="Factiva"))
+    assert pd.isna(cc.convert("United States Minor Outlying Islands", to="Factiva"))
+    # not in the Dow Jones (MIT licensed) source files: left empty
+    assert pd.isna(cc.convert("Kosovo", to="Factiva"))
+    assert pd.isna(cc.convert("Antarctica", to="Factiva"))
+    assert "CONGO" == cc.convert("Republic of the Congo", to="Factiva")
+    assert "ZAIRE" == cc.convert("DR Congo", to="Factiva")
+    # every code belongs to one country, so codes convert back unambiguously
+    for include_obsolete in (False, True):
+        codes = coco.CountryConverter(include_obsolete=include_obsolete).data.Factiva.dropna()
+        assert codes.is_unique
+    assert cc.convert(["FIN", "USA", "TANZA"], src="Factiva", to="ISO3") == ["FIN", "USA", "TZA"]
+
+
 def test_GWcode():
     """Test Gleditsch and Ward country codes."""
     cc = coco.CountryConverter()
