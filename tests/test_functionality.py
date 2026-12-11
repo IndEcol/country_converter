@@ -160,6 +160,14 @@ def test_UNmember():
     assert len(cc.data) == 193
 
 
+def test_UNregion():
+    """Test UN M49 sub-regions."""
+    cc = coco.CountryConverter()
+    assert cc.convert("Nauru", to="UNregion") == "Micronesia"
+    assert cc.convert("Tuvalu", to="UNregion") == "Polynesia"
+    assert cc.convert("Germany", to="UNregion") == "Western Europe"
+
+
 def test_obsolete():
     """Test inclusion of obsolete countries."""
     cc = coco.CountryConverter()
@@ -679,6 +687,27 @@ def test_EU_output():
     assert cc.convert("GB", src="regex", to="ISO2") in EU27_2007.ISO2.tolist()
 
 
+def test_EURO_output():
+    """Test euro area membership (year of euro adoption)."""
+    cc = coco.CountryConverter()
+    assert cc.convert("Croatia", to="EURO") == 2023
+    assert cc.convert("Bulgaria", to="EURO") == 2026
+    assert len(cc.EUROas("ISO3")) == 21
+    assert np.isnan(cc.convert("Romania", to="EURO"))
+
+
+def test_Schengen_output():
+    """Test Schengen area membership (29 countries since 2025)."""
+    cc = coco.CountryConverter()
+    schengen = cc.Schengenas("ISO3").ISO3.tolist()
+    assert len(schengen) == 29
+    for member in ["HRV", "BGR", "ROU", "CHE", "ISL"]:
+        assert member in schengen
+    # Danish territories outside the Schengen area, Cyprus not yet a member
+    for non_member in ["FRO", "GRL", "CYP", "IRL"]:
+        assert non_member not in schengen
+
+
 def test_coe_conversion():
     """Test Council of Europe membership conversion for non-EU members."""
     cc = coco.CountryConverter()
@@ -945,6 +974,11 @@ def test_GWcode():
     assert 305 == cc.convert("AUT", to="GWcode")
     assert 771 == cc.convert("BD", to="GWcode")
     assert 694 == cc.convert("Qatar", to="GWcode")
+    # current states, not their predecessors (Czechoslovakia 315,
+    # Republic of Vietnam 817, People's Republic of Yemen 680)
+    assert 316 == cc.convert("Czechia", to="GWcode")
+    assert 816 == cc.convert("Vietnam", to="GWcode")
+    assert 678 == cc.convert("Yemen", to="GWcode")
     assert np.isnan(cc.convert("United States Minor Outlying Islands", to="GWcode"))
 
 
@@ -1116,6 +1150,9 @@ def test_GEOnumeric():
     geo_numeric = cc.GEOnumeric.GEOnumeric
     iso2 = cc.convert(names=geo_numeric, src="GEOnumeric", to="ISO2")
     assert ("not found" in (iso2)) is False
+    # Eurostat Geonomenclature codes
+    assert cc.convert(["FIN", "REU", "FRO", "CHE", "ZAF"], to="GEOnumeric") == [32, 372, 41, 39, 388]
+    assert cc.convert("32", src="GEOnumeric", to="ISO3") == "FIN"
 
 
 def test_fifa_ioc_mapping():
@@ -1125,13 +1162,14 @@ def test_fifa_ioc_mapping():
     # Known differences between IOC and FIFA codes
     ioc_to_fifa_differences = {
         "ANT": "ATG",  # Antigua and Barbuda
+        "BAR": "BRB",  # Barbados
         "BRN": "BHR",  # Bahrain
         "BIZ": "BLZ",  # Belize
         "BUR": "BFA",  # Burkina Faso
         "IVB": "VGB",  # British Virgin Islands
         "CAF": "CTA",  # Central African Republic
         "ESA": "SLV",  # El Salvador
-        "GEQ": "EDQ",  # Equatorial Guinea
+        "GEQ": "EQG",  # Equatorial Guinea
         "GBS": "GNB",  # Guinea-Bissau
         "INA": "IDN",  # Indonesia
         "IRI": "IRN",  # Iran
@@ -1141,6 +1179,7 @@ def test_fifa_ioc_mapping():
         "MGL": "MNG",  # Mongolia
         "NGR": "NGA",  # Nigeria
         "SLO": "SVN",  # Slovenia
+        "SUD": "SDN",  # Sudan
         "TTO": "TRI",  # Trinidad and Tobago
         "GBR": "ENG",  # UK uses England code in FIFA
         "ISV": "VIR",  # US Virgin Islands
