@@ -22,6 +22,7 @@
 - FIFA: Equatorial Guinea EQG (was EDQ), Barbados BRB and Sudan SDN (were the IOC codes BAR and SUD)
 - UNregion: Nauru is in Micronesia (was Polynesia), as in UN M49
 - Schengen: added Croatia (member since 2023), Bulgaria and Romania (members since 2025), removed the Faroe Islands and Greenland (not part of the Schengen area)
+- GEOnumeric: Finland 32 (was 31) and Réunion 372 (was 371), as in the Eurostat Geonomenclature (#165, by Albert Osei-Owusu)
 
 ### Development
 

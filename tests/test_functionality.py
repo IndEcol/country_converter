@@ -1150,6 +1150,9 @@ def test_GEOnumeric():
     geo_numeric = cc.GEOnumeric.GEOnumeric
     iso2 = cc.convert(names=geo_numeric, src="GEOnumeric", to="ISO2")
     assert ("not found" in (iso2)) is False
+    # Eurostat Geonomenclature codes
+    assert cc.convert(["FIN", "REU", "FRO", "CHE", "ZAF"], to="GEOnumeric") == [32, 372, 41, 39, 388]
+    assert cc.convert("32", src="GEOnumeric", to="ISO3") == "FIN"
 
 
 def test_fifa_ioc_mapping():
