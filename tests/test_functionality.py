@@ -1140,6 +1140,89 @@ def test_BACI():
         assert codes.is_unique
 
 
+# BACI codes which differ from ISO numeric (Comtrade codes, BACI V202601)
+BACI_NOT_ISONUMERIC = {
+    "FRA": 251,  # France incl. Monaco
+    "IND": 699,
+    "NOR": 579,  # Norway incl. Svalbard and Jan Mayen
+    "CHE": 757,  # Switzerland incl. Liechtenstein
+    "USA": 842,  # USA incl. Puerto Rico and US Virgin Islands
+    "TWN": 490,  # Other Asia, nes
+    "UMI": 849,  # US Misc. Pacific Isds
+}
+# no BACI code: reported within another country, or not in BACI at all
+BACI_EMPTY = {
+    "ALA", "ATA", "BVT", "BA1", "CHI", "EAT", "EAZ", "ESH", "FRO", "GGY", "GLP", "GUF", "HMD",
+    "IMN", "JEY", "LIE", "MAF", "MCO", "MTQ", "PRI", "REU", "SGS", "SJM", "VAT", "VIR", "XKX",
+}  # fmt: skip
+
+
+def test_BACI_full_column():
+    """Every BACI code is ISO numeric, a Comtrade code or empty (#162)."""
+    cc = coco.CountryConverter(include_obsolete=True)
+    data = cc.data.set_index("ISO3")
+    assert str(data.BACI.dtype) == "Int64"
+    assert set(BACI_NOT_ISONUMERIC) | BACI_EMPTY <= set(data.index)
+    for iso3, row in data.iterrows():
+        if iso3 in BACI_NOT_ISONUMERIC:
+            assert row.BACI == BACI_NOT_ISONUMERIC[iso3], iso3
+            assert row.BACI != row.ISOnumeric, iso3
+        elif iso3 in BACI_EMPTY:
+            assert pd.isna(row.BACI), iso3
+        else:
+            assert row.BACI == row.ISOnumeric, iso3
+    # obsolete countries keep their historical BACI codes
+    assert data.loc["ANT", "BACI"] == 530
+    assert data.loc["SUN", "BACI"] == 810
+    assert len(data.BACI.dropna()) == len(data) - len(BACI_EMPTY)
+
+
+def test_BACI_conversions():
+    """BACI as source and target in the different conversion methods."""
+    cc = coco.CountryConverter()
+
+    # alias and column name, any case
+    for to in ("BACI", "baci", "Baci"):
+        assert cc.convert(["FRA", "DEU"], to=to) == [251, 276]
+        assert pd.isna(cc.convert("PRI", to=to))
+    for src in ("BACI", "baci"):
+        assert cc.convert([251, "842", 276], src=src, to="ISO3") == ["FRA", "USA", "DEU"]
+        assert cc.convert(490, src=src, to="name_short") == "Taiwan"
+    # the ISO numeric codes which differ are not BACI codes
+    assert cc.convert([250, 840, 630], src="BACI", to="ISO3") == ["not found"] * 3
+    # integers as for the other numeric classifications
+    assert isinstance(cc.convert("France", to="BACI"), int)
+
+    # pandas_convert gives the same as convert
+    ser = pd.Series(["France", "USA", "Taiwan", "France", "Austria"])
+    assert cc.pandas_convert(ser, to="BACI").tolist() == [251, 842, 490, 251, 40]
+    back = cc.pandas_convert(pd.Series([251, 842, 490]), src="BACI", to="ISO3")
+    assert back.tolist() == ["FRA", "USA", "TWN"]
+
+    # correspondence and membership style access
+    corr = cc.get_correspondence_dict("ISO3", "BACI", replace_numeric=False)
+    assert corr["FRA"] == [251]
+    assert corr["CHE"] == [757]
+    assert pd.isna(corr["LIE"][0])
+    assert cc.BACIas("ISO3").set_index("ISO3").loc["USA", "BACI"] == 842
+
+    # territories reported within another country have no own code
+    assert all(pd.isna(v) for v in cc.convert(["Puerto Rico", "Monaco", "Liechtenstein"], to="BACI"))
+
+
+def test_BACI_cli(capsys):
+    """The command line uses the BACI column for --to baci."""
+    _sysargv = sys.argv.copy()
+    try:
+        sys.argv = ["coco", "France", "USA", "Taiwan", "-t", "baci"]
+        with pytest.raises(SystemExit):
+            coco.main()
+        out, _ = capsys.readouterr()
+        assert out.split() == ["251", "842", "490"]
+    finally:
+        sys.argv = _sysargv
+
+
 def test_UNIDO():
     """Test UNIDO country codes."""
     cc = coco.CountryConverter()
