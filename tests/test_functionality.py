@@ -1262,7 +1262,7 @@ def test_fifa_ioc_mapping():
     assert cc.convert("Switzerland", to="IOC") == "SUI", "Switzerland IOC code should be SUI"
 
 
-def test_logging_accessibility():
+def test_logging_accessibility(caplog):
     """Test that the logging module is accessible as documented."""
     # Test that logging module is accessible
     assert hasattr(coco, "logging"), "coco.logging should be accessible"
@@ -1277,12 +1277,19 @@ def test_logging_accessibility():
     # Test that we can configure logging level as documented
     original_level = coco_logger.level
     root_level = logging.getLogger().level
-    coco_logger.setLevel(logging.ERROR)
-    assert coco_logger.level == logging.ERROR, "Should be able to set logger level"
-    # silences coco only, not the root logger of the application
-    assert logging.getLogger().level == root_level
-    # Restore original level
-    coco_logger.setLevel(original_level)
+    try:
+        coco_logger.setLevel(logging.ERROR)
+        assert coco_logger.level == logging.ERROR, "Should be able to set logger level"
+        caplog.clear()
+        coco.convert("asdf")
+        logging.getLogger("some_app").warning("app warning")
+        msgs = [r.getMessage() for r in caplog.records]
+        # silences coco only, not the root logger of the application
+        assert "app warning" in msgs
+        assert not any("not found" in m for m in msgs)
+        assert logging.getLogger().level == root_level
+    finally:
+        coco_logger.setLevel(original_level)
 
 
 #### RUN PYTEST USING THE BELLOW CODE

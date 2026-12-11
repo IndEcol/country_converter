@@ -412,6 +412,7 @@ class CountryConverter:
             "UNmember",
             "obsolete",
             "GEOnumeric",
+            "BACI",
         ]
 
         def test_for_unique_names(df, data_name="passed dataframe", report_fun=log.error):

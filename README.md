@@ -439,7 +439,7 @@ Data sources below for further information):
 36. [GWcode](https://www.tandfonline.com/doi/abs/10.1080/03050629908434958) - Gleditsch & Ward numerical codes as published in https://www.andybeger.com/states/articles/statelists.html
 37. CC41 - common classification for MRIOs (list of countries found in all public MRIOs)
 38. [IOC](https://en.wikipedia.org/wiki/List_of_IOC_country_codes) - International Olympic Committee (IOC) country codes
-39. [BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) - BACI: International Trade Database at the Product-Level (country codes of BACI version 202601, Taiwan as 490 'Other Asia, nes'; territories which BACI reports within another country are empty)
+39. [BACI](https://www.cepii.fr/CEPII/en/bdd_modele/bdd_modele_item.asp?id=37) - BACI: International Trade Database at the Product-Level (country codes of BACI version 202601; Taiwan as 490 'Other Asia, nes', US Minor Outlying Islands as 849 'US Misc. Pacific Isds'; territories which BACI reports within another country are empty)
 40. [UNIDO](https://stat.unido.org/portal/dataset/getDataset/COUNTRY_PROFILE) - UNIDO INDSTAT database
 41. [EXIOBASE hybrid 3](https://zenodo.org/records/10148587) classification
 42. [EXIOBASE hybrid 3 consequential](https://zenodo.org/records/13926939) classification

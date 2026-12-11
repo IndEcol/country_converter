@@ -31,3 +31,5 @@ Rugby
 Gbarnga
 Gbadolite
 GBP
+UKGB
+GBNI
