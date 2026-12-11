@@ -27,6 +27,7 @@
 
 ### Development
 
+- `convert` indexes the country data once per call instead of once per name, which makes long conversions several times faster, with identical results (#177, by Simon van Lierde)
 - set minimum python version to 3.10
 - added CI tests for python 3.14 and 3.15
 - require jupyterlab 4 for development (jupyterlab 3 does not install on newer Pythons)
