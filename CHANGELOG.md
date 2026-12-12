@@ -32,6 +32,7 @@
 - with `include_obsolete=True`, the obsolete countries without ISO2 code (Channel Islands, Tanganjika, Zanzibar) matched every ISO2 code (e.g. "DE" gave ['CHI', 'DEU', 'EAT', 'EAZ']), and ISO2 was missing in `valid_country_classifications`
 - `convert` with `src` set to a text classification cut the values at the first dot, so e.g. "St. Lucia" (name_short) or "Great Britain and N.I." (CC41) were not found and "St" matched six countries
 - `pandas_convert` gives a missing value (as `convert`) instead of the `not_found` value for countries without an entry in the target classification (e.g. China to OECD, Puerto Rico to BACI). Missing values in the series still give the `not_found` value, also for nullable dtypes (Int64, Float64) with pandas 2 and categorical series with `not_found=''` (which failed with a ValueError)
+- `convert` with `src` set to a classification matched the countries without a value in it for the names "nan" (e.g. "nan" with src="OECD" gave all non-OECD countries) or "<NA>" (UNcode), and the empty name in UNregion; this also applied to missing values in `pandas_convert` with `src` set. Missing values and empty strings in the data now match no name
 - `convert` with `src` set to a column with NumPy floats in an object column (e.g. added data) compares the numbers without decimals, as for float columns
 - `get_correspondence_dict` failed for the same classification as classA and classB, and with `replace_nan` for a numeric classA with pandas 3
 - `match` reported a name matching several regular expressions as not found in list_b

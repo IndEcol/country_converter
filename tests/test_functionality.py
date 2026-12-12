@@ -1452,6 +1452,20 @@ def test_src_columns_with_dots():
     assert len(cc.convert("1961", src="years", to="ISO3")) == len(cc.data)
 
 
+def test_missing_values_are_not_matched():
+    """Missing values in the data do not match "nan", "<NA>" or empty names."""
+    cc = coco.CountryConverter(include_obsolete=True)
+    for src in ["GWcode", "OECD", "UNcode", "EU", "BACI", "UNregion", "name_short"]:
+        for name in ["nan", "NaN", "<NA>", ""]:
+            assert cc.convert(name, src=src) == "not found", (src, name)
+    assert cc.pandas_convert(pd.Series([40, pd.NA], dtype="Int64"), src="UNcode").tolist() == ["AUT", "not found"]
+    assert cc.pandas_convert(pd.Series(["2", np.nan]), src="GWcode").tolist() == ["USA", "not found"]
+    # values which look like missing values are still found
+    assert cc.convert("na", src="ccTLD") == "NAM"
+    assert cc.convert("NA", src="ISO2") == "NAM"
+    assert len(cc.convert("1961", src="OECD")) == len(cc.data[cc.data.OECD == 1961])
+
+
 def test_lookup_of_names_with_diacritics():
     """Name columns with diacritics use the lookup table and give the regex results."""
     cc = coco.CountryConverter()

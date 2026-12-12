@@ -778,19 +778,33 @@ class CountryConverter:
         if cached is not None and cached[0] is self.data and cached[1].equals(column):
             return cached[2]
 
-        # the numbers of float columns (e.g. 1961.0) are compared without the decimals
-        cleaned = column.map(lambda v: re.sub("\\..*", "", str(v)) if isinstance(v, (float, np.floating)) else str(v))
+        cleaned = column.map(self._lookup_value)
         # For an ASCII name, comparing lower-cased strings finds the same values
         # as the case-insensitive regex, as long as no value has a newline ('$'
         # also matches before a final newline) or one of the few characters re
         # matches with an ASCII letter (_ASCII_CASE_CHARS). Other non-ASCII
         # characters (e.g. in Türkiye) match neither way.
-        plain = not any("\n" in v or not _ASCII_CASE_CHARS.isdisjoint(v) for v in cleaned)
+        plain = not any(isinstance(v, str) and ("\n" in v or not _ASCII_CASE_CHARS.isdisjoint(v)) for v in cleaned)
         index = {}
         for row, value in enumerate(cleaned):
-            index.setdefault(value.lower(), []).append(row)
+            if isinstance(value, str):
+                index.setdefault(value.lower(), []).append(row)
         cache[src_format] = (self.data, column.copy(), (cleaned, index, plain))
         return cleaned, index, plain
+
+    @staticmethod
+    def _lookup_value(value):
+        """Return a value of the data as compared with the names in convert.
+
+        Missing values and empty strings are None, they match no name (before,
+        "nan" or "<NA>" matched all countries without a value). The numbers of
+        float columns (e.g. 1961.0) are compared without the decimals.
+        """
+        if (pd.api.types.is_scalar(value) and pd.isna(value)) or (isinstance(value, str) and value == ""):
+            return None
+        if isinstance(value, (float, np.floating)):
+            return re.sub("\\..*", "", str(value))
+        return str(value)
 
     @staticmethod
     def _output_value(etr, to_iso):
