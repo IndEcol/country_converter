@@ -1447,11 +1447,60 @@ def test_src_columns_with_dots():
     # float column (GWcode) and nullable integer column (UNcode)
     assert cc.convert([2, "2"], src="GWcode", to="ISO3") == ["USA", "USA"]
     assert cc.convert(40, src="UNcode", to="ISO3") == "AUT"
+    # NumPy floats in an object column
+    cc.data["years"] = pd.Series([np.float32(1961.0)] * len(cc.data), dtype="object")
+    assert len(cc.convert("1961", src="years", to="ISO3")) == len(cc.data)
+
+
+def test_missing_values_are_not_matched():
+    """Missing values in the data do not match "nan", "<NA>" or empty names."""
+    cc = coco.CountryConverter(include_obsolete=True)
+    for src in ["GWcode", "OECD", "UNcode", "EU", "BACI", "UNregion", "name_short"]:
+        for name in ["nan", "NaN", "<NA>", ""]:
+            assert cc.convert(name, src=src) == "not found", (src, name)
+    assert cc.pandas_convert(pd.Series([40, pd.NA], dtype="Int64"), src="UNcode").tolist() == ["AUT", "not found"]
+    assert cc.pandas_convert(pd.Series(["2", np.nan]), src="GWcode").tolist() == ["USA", "not found"]
+    # values which look like missing values are still found
+    assert cc.convert("na", src="ccTLD") == "NAM"
+    assert cc.convert("NA", src="ISO2") == "NAM"
+    assert len(cc.convert("1961", src="OECD")) == len(cc.data[cc.data.OECD == 1961])
+
+
+def test_lookup_of_names_with_diacritics():
+    """Name columns with diacritics use the lookup table and give the regex results."""
+    cc = coco.CountryConverter()
+    assert cc._lookup_table("name_short")[2]
+    assert cc._lookup_table("name_official")[2]
+    assert cc.convert(["aland islands", "Åland Islands", "TÜRKIYE", "Turkey", "turkiye"], src="name_short") == [
+        "not found",
+        "ALA",
+        "TUR",
+        "not found",
+        "not found",
+    ]
+    assert cc.convert("ÅLAND ISLANDS", src="name_short", to="ISO2") == "AX"
+    # with a character re matches with an ASCII letter (long s) the regex is used
+    cc.data.loc[cc.data.ISO3 == "RUS", "name_short"] = "Ru\u017f\u017fia"
+    assert not cc._lookup_table("name_short")[2]
+    assert cc.convert(["russia", "RUSSIA", "Ru\u017f\u017fia"], src="name_short") == ["RUS", "RUS", "RUS"]
+    # '$' of the regex also matches before a final newline
+    cc.data.loc[cc.data.ISO3 == "AUT", "name_short"] = "Austria\n"
+    assert cc.convert("austria", src="name_short") == "AUT"
 
 
 def test_lookup_follows_changed_data():
     """Changes of cc.data are used by the next conversion."""
     cc = coco.CountryConverter()
+    assert cc.convert("Austria", to="ISO3") == "AUT"
+    cc.data["NewClass"] = cc.data["ISO3"].str.lower()
+    assert "NewClass" in cc.valid_class
+    assert cc.convert("Austria", to="newclass") == "aut"
+    cc.data = cc.data.rename(columns={"NewClass": "Other"})
+    assert cc.convert("Austria", to="other") == "aut"
+    with pytest.raises(KeyError):
+        cc.convert("Austria", to="NewClass")
+    cc.valid_class.append("not a column")
+    assert "not a column" not in cc.valid_class
     assert cc.convert("DEU", src="ISO3", to="ISO2") == "DE"
     cc.data.loc[cc.data.ISO3 == "DEU", "ISO3"] = "XYZ"
     assert cc.convert(["DEU", "XYZ"], src="ISO3", to="ISO2") == ["not found", "DE"]
@@ -1461,16 +1510,34 @@ def test_lookup_follows_changed_data():
 
 def test_regexes_without_leading_dotstar():
     """Removing a leading '.*' from the regexes does not change the matches."""
-    from country_converter.country_converter import _compile_regex
+    from country_converter.country_converter import _compile_regex, _top_level_branches
 
     cc = coco.CountryConverter(include_obsolete=True)
-    names = [*cc.data.name_short, *cc.data.name_official, "", "x", "United Kingdom of\nGreat Britain"]
+    names = [
+        *cc.data.name_short,
+        *cc.data.name_official,
+        "",
+        "x",
+        "United Kingdom of\nGreat Britain",
+        "Chinese Taipei",
+        "Repubblica Italiana",
+        "Korea, DPR",
+        "Czech Rep.",
+        "Tanzania:Zanzibar",
+        "the old\nformosa",
+    ]
     assert len(cc.data.regex) == len(cc.regexes)
     for pattern, compiled in zip(cc.data.regex, cc.regexes):  # noqa: B905
         original = re.compile(pattern, re.IGNORECASE)
         assert [bool(original.search(n)) for n in names] == [bool(compiled.search(n)) for n in names], pattern
+        branches = _top_level_branches(compiled.pattern)
+        assert not any(b.startswith(".*") and not b.startswith(".*?") for b in branches), pattern
     assert _compile_regex(".*?a").pattern == ".*?a"
     assert _compile_regex(".*(a|b)").pattern == "(a|b)"
+    # only the alternatives at the top level, not in groups or character classes
+    assert _compile_regex("a|.*b|.*?c").pattern == "a|b|.*?c"
+    assert _compile_regex("x(a|.*b)").pattern == "x(a|.*b)"
+    assert _compile_regex(r"[|]|\|.*a|[]|.*]|.*b").pattern == r"[|]|\|.*a|[]|.*]|b"
 
 
 def test_pandas_convert_missing_target_values():
@@ -1483,6 +1550,20 @@ def test_pandas_convert_missing_target_values():
         assert [pd.isna(v) for v in result] == [pd.isna(v) for v in expected]
         assert [v for v in result if not pd.isna(v)] == [v for v in expected if not pd.isna(v)]
     assert pd.isna(cc.pandas_convert(pd.Series(["Puerto Rico"]), to="BACI")).all()
+
+
+def test_pandas_convert_nullable_missing_input():
+    """Missing values in a nullable Series are not found, as with other dtypes."""
+    cc = coco.CountryConverter()
+    for series in [
+        pd.Series([40, pd.NA, 276], dtype="Int64"),
+        pd.Series(["40", pd.NA, "276"], dtype="string"),
+        pd.Series(["AUT", None, "DEU"], dtype="category"),
+        pd.Series(["AUT", None, "DEU"], dtype="object"),
+    ]:
+        assert cc.pandas_convert(series, to="ISO3").tolist() == ["AUT", "not found", "DEU"]
+        assert cc.pandas_convert(series, to="ISO3", not_found="").tolist() == ["AUT", "", "DEU"]
+        assert cc.pandas_convert(series, to="OECD").tolist() == [1961, "not found", 1961]
 
 
 def test_correspondence_dict_edge_cases():

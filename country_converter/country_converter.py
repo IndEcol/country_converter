@@ -29,6 +29,10 @@ DEFAULT_EXCLUDE_PREFIX = ["(?i:excl[\\w.].*)", "(?i:without)", "(?i:w/o)"]
 
 log = logging.getLogger(__name__)
 
+# The non-ASCII characters which re.IGNORECASE matches with an ASCII letter
+# (dotted capital I and dotless i, long s, Kelvin sign)
+_ASCII_CASE_CHARS = frozenset("\u0130\u0131\u017f\u212a")
+
 # The parsed default country data file, keyed by (modification time, size) of the file
 _default_data_cache: dict[tuple[int, int], pd.DataFrame] = {}
 
@@ -37,13 +41,48 @@ _default_data_cache: dict[tuple[int, int], pd.DataFrame] = {}
 def _compile_regex(pattern):
     """Compile a country regex (case insensitive), cached across instances.
 
-    A leading '.*' does not change which strings re.search finds, but makes the
+    A leading '.*' of the pattern, or of one of its top level alternatives
+    ('a|.*b'), does not change which strings re.search finds, but makes the
     search scan the rest of the string from every position. It is therefore
     removed before compiling.
     """
-    if pattern.startswith(".*") and not pattern.startswith((".*?", ".*+")):
-        pattern = pattern[2:]
-    return re.compile(pattern, re.IGNORECASE)
+    branches = _top_level_branches(pattern)
+    for i, branch in enumerate(branches):
+        if branch.startswith(".*") and not branch.startswith((".*?", ".*+")):
+            branches[i] = branch[2:]
+    return re.compile("|".join(branches), re.IGNORECASE)
+
+
+def _top_level_branches(pattern):
+    """Split a regex at the '|' outside of groups and character classes."""
+    branches = []
+    depth = 0
+    start = 0
+    i = 0
+    while i < len(pattern):
+        char = pattern[i]
+        if char == "\\":
+            i += 2
+            continue
+        if char == "[":
+            # skip the character class, a ']' right after '[' or '[^' is a literal
+            i += 1
+            if i < len(pattern) and pattern[i] == "^":
+                i += 1
+            if i < len(pattern) and pattern[i] == "]":
+                i += 1
+            while i < len(pattern) and pattern[i] != "]":
+                i += 2 if pattern[i] == "\\" else 1
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+        elif char == "|" and depth == 0:
+            branches.append(pattern[start:i])
+            start = i + 1
+        i += 1
+    branches.append(pattern[start:])
+    return branches
 
 
 def _iso2_lookup_table(iso2_codes):
@@ -658,12 +697,16 @@ class CountryConverter:
 
         outlist = names.copy()
 
-        to = [self._validate_input_para(to, self.data.columns.tolist())]
-        to_iso = to[0].lower() in ["iso2", "iso3"]
+        to = self._validate_input_para(to, self.valid_class)
+        to_iso = to.lower() in ["iso2", "iso3"]
 
         # Look up the target column once. Indexing the DataFrame for every name took
         # most of the run time.
-        to_values = self.data[to].to_numpy()
+        to_column = self.data[to]
+        if isinstance(to_column, pd.DataFrame):
+            # duplicated column name, use the first one
+            to_column = to_column.iloc[:, 0]
+        to_values = to_column.to_numpy()
         # per call caches: rows matching a (name, source), output value of a row,
         # and the lookup tables of the source columns
         matched_rows = {}
@@ -672,7 +715,7 @@ class CountryConverter:
 
         # Only check src when there are names, so an empty list still returns [].
         if src is not None and names:
-            src = self._validate_input_para(src, self.data.columns.tolist())
+            src = self._validate_input_para(src, self.valid_class)
 
         for ind_names, current_name in enumerate(names):
             spec_name = excluder.split(current_name)[0] if excluder else current_name
@@ -695,7 +738,7 @@ class CountryConverter:
                 outlist[ind_names] = []
                 for row in rows:
                     if row not in out_values:
-                        out_values[row] = self._output_value(to_values[row][0], to_iso)
+                        out_values[row] = self._output_value(to_values[row], to_iso)
                     outlist[ind_names].append(out_values[row])
 
                 if len(outlist[ind_names]) == 1 and enforce_list is False:
@@ -735,18 +778,33 @@ class CountryConverter:
         if cached is not None and cached[0] is self.data and cached[1].equals(column):
             return cached[2]
 
-        # the numbers of float columns (e.g. 1961.0) are compared without the decimals
-        cleaned = column.map(lambda v: re.sub("\\..*", "", str(v)) if isinstance(v, float) else str(v))
-        # Comparing lower-cased strings matches the old regex only for plain
-        # ASCII without newlines. With IGNORECASE, re also reads the long s
-        # (U+017F) as "s" and the dotted capital I (U+0130) as "i", and
-        # str.lower() doesn't, so other text keeps the regex.
-        plain = all(v.isascii() and "\n" not in v for v in cleaned)
+        cleaned = column.map(self._lookup_value)
+        # For an ASCII name, comparing lower-cased strings finds the same values
+        # as the case-insensitive regex, as long as no value has a newline ('$'
+        # also matches before a final newline) or one of the few characters re
+        # matches with an ASCII letter (_ASCII_CASE_CHARS). Other non-ASCII
+        # characters (e.g. in Türkiye) match neither way.
+        plain = not any(isinstance(v, str) and ("\n" in v or not _ASCII_CASE_CHARS.isdisjoint(v)) for v in cleaned)
         index = {}
         for row, value in enumerate(cleaned):
-            index.setdefault(value.lower(), []).append(row)
+            if isinstance(value, str):
+                index.setdefault(value.lower(), []).append(row)
         cache[src_format] = (self.data, column.copy(), (cleaned, index, plain))
         return cleaned, index, plain
+
+    @staticmethod
+    def _lookup_value(value):
+        """Return a value of the data as compared with the names in convert.
+
+        Missing values and empty strings are None, they match no name (before,
+        "nan" or "<NA>" matched all countries without a value). The numbers of
+        float columns (e.g. 1961.0) are compared without the decimals.
+        """
+        if (pd.api.types.is_scalar(value) and pd.isna(value)) or (isinstance(value, str) and value == ""):
+            return None
+        if isinstance(value, (float, np.floating)):
+            return re.sub("\\..*", "", str(value))
+        return str(value)
 
     @staticmethod
     def _output_value(etr, to_iso):
@@ -853,12 +911,33 @@ class CountryConverter:
 
         # every value of the series is in mapping, a missing value in the result
         # is a missing value in the target classification (as in convert)
-        return series.map(mapping)
+        result = series.map(mapping)
+        if not_found is not None:
+            # pandas 2 does not map the missing values of nullable dtypes
+            # (Int64, Float64), these are not found as with other dtypes
+            unmapped = series.isna().to_numpy() & result.isna().to_numpy()
+            if unmapped.any():
+                result = result.astype("object").where(~unmapped, not_found)
+        return result
 
     @property
     def valid_class(self):
         """Valid strings for the converter."""
-        return list(self.data.columns)
+        return list(self._column_names()[0])
+
+    def _column_names(self):
+        """Return the column names of the data and their lower case version.
+
+        Listing the columns of the DataFrame took a large part of a single
+        convert call. The lists are kept until the columns of cc.data change.
+        """
+        columns = self.data.columns
+        cached = self.__dict__.get("_column_cache")
+        if cached is None or cached[0] is not columns:
+            names = list(columns)
+            cached = (columns, names, [str(name).lower() for name in names])
+            self.__dict__["_column_cache"] = cached
+        return cached[1], cached[2]
 
     @property
     def valid_country_classifications(self):
@@ -948,7 +1027,7 @@ class CountryConverter:
         validated_para : string
             Converted to the case used in the country file
         """
-        lower_case_valid_class = [et.lower() for et in self.valid_class]
+        valid_class, lower_case_valid_class = self._column_names()
 
         alt_valid_names = {
             "name_short": ["short", "short_name", "name", "names"],
@@ -968,7 +1047,7 @@ class CountryConverter:
             para = "UNcode"
 
         try:
-            validated_para = self.valid_class[lower_case_valid_class.index(para.lower())]
+            validated_para = valid_class[lower_case_valid_class.index(para.lower())]
         except ValueError as err:
             raise KeyError(f"{para} is not a valid country classification") from err
 
