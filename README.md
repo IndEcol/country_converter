@@ -445,7 +445,7 @@ Data sources below for further information):
 42. [EXIOBASE hybrid 3 consequential](https://zenodo.org/records/13926939) classification
 43. [GEOnumeric](https://ec.europa.eu/eurostat/comext/newxtweb/openNom.do) GEO numerical codes (also used in Prodcom)
 44. [FIFA](https://en.wikipedia.org/wiki/List_of_FIFA_country_codes) List of FIFA country codes 
-45. [IEA v2025](https://www.iea.org/data-and-statistics/data-product/world-energy-balances#documentation) Country classification used in IEA World Extended Energy Balances for v2025 of the dataset.
+45. [IEA_v2025](https://www.iea.org/data-and-statistics/data-product/world-energy-balances#documentation) Country classification used in IEA World Extended Energy Balances for v2025 of the dataset.
 46. [EURO](https://en.wikipedia.org/wiki/Euro_area) - Euro area membership (year of euro adoption)
 47. [Factiva](https://github.com/dowjones/factiva-analytics-python/tree/main/src/factiva/analytics/common) - Dow Jones Factiva region codes for countries (see Data sources below)
 

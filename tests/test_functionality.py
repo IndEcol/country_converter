@@ -4,6 +4,7 @@ import collections
 import io
 import logging
 import os
+import re
 import sys
 import warnings
 from collections import OrderedDict
@@ -53,7 +54,7 @@ def test_name_short():
             not_found=not_found_id,
             enforce_list=False,
         )
-        assert len(name_result) > 2, "Name {} matched several regular expressions: {}".format(
+        assert isinstance(name_result, str), "Name {} matched several regular expressions: {}".format(
             name_test, " ,".join(name_result)
         )
         assert name_result != not_found_id, f"Name {name_test} did not match any regular expression"
@@ -73,7 +74,7 @@ def test_name_official():
             not_found=not_found_id,
             enforce_list=False,
         )
-        assert len(name_result) > 2, "Name {} matched several regular expressions: {}".format(
+        assert isinstance(name_result, str), "Name {} matched several regular expressions: {}".format(
             name_test, " ,".join(name_result)
         )
         assert name_result != not_found_id, f"Name {name_test} did not match any regular expression"
@@ -94,9 +95,9 @@ def test_alternative_names(get_regex_test_data):
             not_found=not_found_id,
             enforce_list=False,
         )
-        assert len(name_result) > 2, (
-            f"File {get_regex_test_data.data_name} - row {row[0]}: Name {name_test}",
-            f"matched several regular expressions: {', '.join(name_result)}",
+        assert isinstance(name_result, str), (
+            f"File {get_regex_test_data.data_name} - row {row[0]}: Name {name_test} "
+            f"matched several regular expressions: {', '.join(name_result)}"
         )
 
         if name_short != not_found_id:
@@ -367,6 +368,8 @@ def test_iterable_inputs():
     }
 
     _outputs = {tt: sorted(coco.convert(val)) for tt, val in inputs.items()}
+    for tt, out in _outputs.items():
+        assert out == ["AUT", "BEL", "DEU", "GBR", "TWN"], tt
 
     input_error = 23.8
 
@@ -690,14 +693,14 @@ def test_EU_output():
     """Test EU country group outputs."""
     cc = coco.CountryConverter()
     EU28 = cc.EU28as("ISO2")
-    assert len(EU28 == 28)
+    assert len(EU28) == 28
     assert cc.convert("Croatia", to="ISO2") in EU28.ISO2.tolist()
     EU27 = cc.EU27as("ISO2")
-    assert len(EU27 == 27)
+    assert len(EU27) == 27
     assert cc.convert("Croatia", to="ISO2") in EU27.ISO2.tolist()
     assert cc.convert("UK", src="regex", to="ISO2") not in EU27.ISO2.tolist()
     EU27_2007 = cc.EU27_2007as("ISO2")
-    assert len(EU27_2007 == 27)
+    assert len(EU27_2007) == 27
     assert cc.convert("Croatia", to="ISO2") not in EU27_2007.ISO2.tolist()
     assert cc.convert("GB", src="regex", to="ISO2") in EU27_2007.ISO2.tolist()
 
@@ -773,10 +776,15 @@ def test_MESSAGE_output():
 def test_properties():
     """Test country group properties."""
     cc = coco.CountryConverter()
-    assert all(cc.EU28 == cc.EU28as(to="name_short"))
-    assert all(cc.EU27 == cc.EU27as(to="name_short"))
-    assert all(cc.OECD == cc.OECDas(to="name_short"))
-    assert all(cc.UN == cc.UNas(to="name_short"))
+    for group in ["EU28", "EU27", "OECD", "UN"]:
+        pd.testing.assert_frame_equal(getattr(cc, group), getattr(cc, group + "as")(to="name_short"))
+    assert len(cc.EU28) == 28
+    # the shortcuts are listed for tab completion
+    assert {"EU28", "EU28as", "ISO3", "ISO3as"} <= set(dir(cc))
+    with pytest.raises(AttributeError):
+        cc.not_a_classification  # noqa: B018
+    with pytest.raises(AttributeError):
+        cc.not_a_classificationas  # noqa: B018
 
 
 def test_parser():
@@ -1397,6 +1405,178 @@ def test_logging_accessibility(caplog):
         assert logging.getLogger().level == root_level
     finally:
         coco_logger.setLevel(original_level)
+
+
+def test_iso2_with_obsolete_countries():
+    """Obsolete countries without ISO2 code do not match every name."""
+    cc_obs = coco.CountryConverter(include_obsolete=True)
+    assert cc_obs.convert("DE", src="ISO2", to="ISO3") == "DEU"
+    assert cc_obs.convert("DE", to="ISO3") == "DEU"
+    assert cc_obs.convert("XX", src="ISO2", to="ISO3") == "not found"
+    assert cc_obs.convert(["UK", "gb", "EL", "GR", "B1"], to="ISO3") == ["GBR", "GBR", "GRC", "GRC", "BA1"]
+    assert "ISO2" in cc_obs.valid_country_classifications
+    # empty ISO2 codes are kept in the data
+    assert cc_obs.convert("CHI", src="ISO3", to="ISO2") == ""
+
+
+def test_iso2_lookup_falls_back_to_regex():
+    """ISO2 entries other than codes are searched as regular expressions."""
+    add = pd.DataFrame(
+        {
+            "name_short": ["Wirtland"],
+            "name_official": ["Wirtland"],
+            "regex": ["wirtland"],
+            "ISO2": ["W"],
+            "ISO3": ["WIR"],
+        }
+    )
+    cc = coco.CountryConverter(additional_data=add)
+    assert cc._iso2_lookup is None
+    assert cc.convert("WI", src="ISO2", to="ISO3") == "WIR"
+    assert cc.convert("DE", src="ISO2", to="ISO3") == "DEU"
+
+
+def test_src_columns_with_dots():
+    """Values with a dot are compared in full, numbers of float columns without decimals."""
+    cc = coco.CountryConverter()
+    assert cc.convert("St. Lucia", src="name_short", to="ISO3") == "LCA"
+    assert cc.convert("Micronesia, Fed. Sts.", src="name_short", to="ISO3") == "FSM"
+    assert cc.convert("St", src="name_short", to="ISO3") == "not found"
+    assert cc.convert("Great Britain and N.I.", src="CC41", to="ISO3") == "GBR"
+    assert cc.convert(["at", "DE"], src="ccTLD", to="ISO3") == ["AUT", "DEU"]
+    # float column (GWcode) and nullable integer column (UNcode)
+    assert cc.convert([2, "2"], src="GWcode", to="ISO3") == ["USA", "USA"]
+    assert cc.convert(40, src="UNcode", to="ISO3") == "AUT"
+
+
+def test_lookup_follows_changed_data():
+    """Changes of cc.data are used by the next conversion."""
+    cc = coco.CountryConverter()
+    assert cc.convert("DEU", src="ISO3", to="ISO2") == "DE"
+    cc.data.loc[cc.data.ISO3 == "DEU", "ISO3"] = "XYZ"
+    assert cc.convert(["DEU", "XYZ"], src="ISO3", to="ISO2") == ["not found", "DE"]
+    # the default data is read once, each converter gets its own copy
+    assert coco.CountryConverter().convert("DEU", src="ISO3", to="ISO2") == "DE"
+
+
+def test_regexes_without_leading_dotstar():
+    """Removing a leading '.*' from the regexes does not change the matches."""
+    from country_converter.country_converter import _compile_regex
+
+    cc = coco.CountryConverter(include_obsolete=True)
+    names = [*cc.data.name_short, *cc.data.name_official, "", "x", "United Kingdom of\nGreat Britain"]
+    assert len(cc.data.regex) == len(cc.regexes)
+    for pattern, compiled in zip(cc.data.regex, cc.regexes):  # noqa: B905
+        original = re.compile(pattern, re.IGNORECASE)
+        assert [bool(original.search(n)) for n in names] == [bool(compiled.search(n)) for n in names], pattern
+    assert _compile_regex(".*?a").pattern == ".*?a"
+    assert _compile_regex(".*(a|b)").pattern == "(a|b)"
+
+
+def test_pandas_convert_missing_target_values():
+    """pandas_convert gives the same as convert for missing values in the target."""
+    cc = coco.CountryConverter()
+    names = ["China", "Germany", "Puerto Rico", "xyz"]
+    for not_found in ["not found", None]:
+        expected = cc.convert(names, to="OECD", not_found=not_found)
+        result = cc.pandas_convert(pd.Series(names), to="OECD", not_found=not_found).tolist()
+        assert [pd.isna(v) for v in result] == [pd.isna(v) for v in expected]
+        assert [v for v in result if not pd.isna(v)] == [v for v in expected if not pd.isna(v)]
+    assert pd.isna(cc.pandas_convert(pd.Series(["Puerto Rico"]), to="BACI")).all()
+
+
+def test_correspondence_dict_edge_cases():
+    """get_correspondence_dict for the same classification and numeric classA with replace_nan."""
+    cc = coco.CountryConverter()
+    assert cc.get_correspondence_dict("ISO3", "ISO3")["AUT"] == ["AUT"]
+    assert cc.get_correspondence_dict("APEC", "APEC") == {"APEC": ["APEC"]}
+    oecd = cc.get_correspondence_dict("OECD", "ISO3", replace_nan="NonOECD")
+    assert "CHN" in oecd["NonOECD"]
+    assert "AUT" in oecd[1961]
+    eu = cc.get_correspondence_dict("EU27", "ISO3", replace_nan="NonEU")
+    assert "AUT" in eu["EU27"]
+    assert "CHE" in eu["NonEU"]
+    # numeric classA with numeric classB keeps the values of classA
+    assert cc.get_correspondence_dict("UNcode", "OECD")[40] == ["OECD"]
+
+
+def test_match_with_multiple_regex_matches():
+    """A name matching several regexes is not reported as not found."""
+    assert coco.match(["Austria Germany"], ["Austria"]) == {"Austria Germany": "Austria"}
+    assert coco.match(["Austria Germany"], ["Austria", "Germany"]) == {"Austria Germany": ["Austria", "Germany"]}
+
+
+def test_not_found_empty_string():
+    """not_found is used unless it is None, also for '' or 0."""
+    cc = coco.CountryConverter()
+    assert cc.convert("xyz", not_found="") == ""
+    assert cc.convert("xyz", not_found=0) == 0
+    assert cc.convert("xyz", not_found=None) == "xyz"
+    assert cc.pandas_convert(pd.Series(["xyz", "AT"]), not_found="").tolist() == ["", "AUT"]
+    assert coco.match(["xyz"], ["Austria"], not_found="") == {"xyz": ""}
+
+
+def test_exclude_prefix_variants():
+    """'excl.' and upper case prefixes are excluded, an empty list excludes nothing."""
+    cc = coco.CountryConverter()
+    assert cc.convert("China excl. Hong Kong") == "CHN"
+    assert cc.convert("China WITHOUT Hong Kong") == "CHN"
+    assert cc.convert("China Excluding Hong Kong") == "CHN"
+    assert cc.convert("China excluding Hong Kong") == "CHN"
+    assert cc.convert("Austria", exclude_prefix=[]) == "AUT"
+    # without excluding, the China regex does not match "China ... Hong Kong"
+    assert cc.convert("China excluding Hong Kong", exclude_prefix=[]) == "HKG"
+
+
+def test_numpy_integer_input():
+    """NumPy integers are accepted as single names."""
+    cc = coco.CountryConverter()
+    assert cc.convert(np.int64(40)) == "AUT"
+    assert cc.convert(np.int32(40), to="ISO2") == "AT"
+
+
+def test_agg_conc_empty():
+    """agg_conc with an empty list of countries."""
+    assert coco.agg_conc([], ["EU"], as_dataframe=False) == OrderedDict()
+    assert coco.agg_conc([], ["EU"]).empty
+
+
+def test_cli_classification_with_alias(capsys):
+    """The command line validates the target of a classification."""
+    _sysargv = sys.argv.copy()
+    try:
+        sys.argv = ["coco", "EU27", "-t", "iso3"]
+        with pytest.raises(SystemExit):
+            coco.main()
+        out, _ = capsys.readouterr()
+        assert "AUT" in out.split()
+    finally:
+        sys.argv = _sysargv
+
+
+def test_IEA_v2025():
+    """Test the IEA v2025 classification."""
+    cc = coco.CountryConverter()
+    assert cc.convert(["Germany", "China", "Austria"], to="IEA_v2025") == ["GERMANY", "CHINA", "AUSTRIA"]
+    assert cc.convert("GERMANY", src="IEA_v2025", to="ISO3") == "DEU"
+    # the previous IEA classification is unchanged
+    assert cc.convert("China", to="IEA") == "People's Republic of China"
+
+
+def test_valid_country_classifications():
+    """Classifications with one entry per country, aggregations are not included."""
+    for include_obsolete in (False, True):
+        valid = coco.CountryConverter(include_obsolete=include_obsolete).valid_country_classifications
+        assert {"ISO2", "ISO3", "name_short", "UNcode", "BACI"} <= set(valid)
+        assert not {"EU28", "continent", "OECD", "obsolete"} & set(valid)
+
+
+def test_correspondence_dict_restrict():
+    """get_correspondence_dict with a restricted data sheet."""
+    cc = coco.CountryConverter()
+    early = cc.get_correspondence_dict("ISO3", "OECD", restrict=cc.data.OECD < 1970)
+    assert early["AUT"] == ["OECD"]
+    assert "KOR" not in early
 
 
 #### RUN PYTEST USING THE BELLOW CODE

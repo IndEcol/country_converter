@@ -29,6 +29,14 @@
 - United Kingdom: "gb"/"gbr" only matches when no letter is directly next to it (GB, GBR, GB_ENG, GB-SCT, en_GB, GBR2010), not within words such as Lyngby, Rugby or Gbarnga. Codes written together with other letters, e.g. UKGB, GBNI, GBLON or enGB, no longer match the United Kingdom (fixes #144)
 - the warnings of `convert` start with "country_converter:" and quote the name, so an empty name shows as `country_converter: '' not found in regex` (fixes #178)
 - README: the logging example silenced the root logger (and with that all warnings of the calling program); it now uses the `country_converter` logger (#178)
+- with `include_obsolete=True`, the obsolete countries without ISO2 code (Channel Islands, Tanganjika, Zanzibar) matched every ISO2 code (e.g. "DE" gave ['CHI', 'DEU', 'EAT', 'EAZ']), and ISO2 was missing in `valid_country_classifications`
+- `convert` with `src` set to a text classification cut the values at the first dot, so e.g. "St. Lucia" (name_short) or "Great Britain and N.I." (CC41) were not found and "St" matched six countries
+- `pandas_convert` gives a missing value (as `convert`) instead of the `not_found` value for countries without an entry in the target classification (e.g. China to OECD, Puerto Rico to BACI)
+- `get_correspondence_dict` failed for the same classification as classA and classB, and with `replace_nan` for a numeric classA with pandas 3
+- `match` reported a name matching several regular expressions as not found in list_b
+- `not_found` values '' or 0 were replaced by the input name; only None keeps the input name, as documented
+- the default `exclude_prefix` also excludes after "excl." and is case insensitive ("China excl. Hong Kong" and "China WITHOUT Hong Kong" gave HKG); `exclude_prefix=[]` excluded everything
+- `convert` accepts NumPy integers, `agg_conc` an empty list of countries, and the command line aliases for the target of a classification (`coco EU27 -t iso3`)
 
 ### Development
 
@@ -42,6 +50,9 @@
 - documentation: fixed broken links (build badge, UN members, Eurostat glossary), typos, wrong defaults in docstrings, added EURO to the list of classifications, removed stale references in AGENTS.md and CONTRIBUTING.md, removed commented-out code
 - CI: updated GitHub actions to Node 24 versions; the PyPI release workflow checks that the release tag matches the package version
 - documentation: the regular expressions match country names anywhere in the string and are not meant for city names or free text (#144); `convert` from an aggregated classification gives one entry per country (#153, #168); `pandas_convert` returns the series unchanged if `src` and `to` are the same (#163)
+- performance: the default country data is read once per session, the classification shortcuts (e.g. `cc.EU28`) are built on first access, ISO2 codes and other codes are looked up in dictionaries, and lookups are kept between calls while the data is unchanged. `CountryConverter()` and `coco.convert` are about 14 times faster, converting 10,000 ISO2/ISO3 codes 15 to 70 times, and regex matching about 2.5 times (the leading ".*" of some regexes is removed when compiling), with identical results
+- tests: fixed assertions which always passed (EU group sizes, classification shortcuts, iterable inputs, single regex matches); added tests for IEA_v2025, `valid_country_classifications` and `restrict`
+- mypy runs without errors (`ignore_missing_imports`); environment.yml lists ruff and poethepoet instead of black and isort; the PyPI release workflow runs when a release is published (not when a draft is created)
 
 ## 1.3.2 - 20251022
 

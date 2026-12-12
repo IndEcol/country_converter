@@ -5,15 +5,17 @@ channels:
     - anaconda
 dependencies: 
     - python >= 3.10
-    - black >= 22.3.0
     - ipython
-    - jupyterlab
-    - isort
+    - jupyterlab >= 4
     - pandas >= 1.0
-    - pytest-black
+    - poethepoet
+    - ruff
+    - pytest-ruff
+    - pytest-xdist
     - pytest-cov
     - coveralls
     - pytest >= 5.4.3
     - pytest-datadir
     - pytest-mypy
+    - packaging
 
