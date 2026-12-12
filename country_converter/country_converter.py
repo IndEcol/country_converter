@@ -697,7 +697,7 @@ class CountryConverter:
 
         outlist = names.copy()
 
-        to = self._validate_input_para(to, self.valid_class)
+        to = self._validate_input_para(to)
         to_iso = to.lower() in ["iso2", "iso3"]
 
         # Look up the target column once. Indexing the DataFrame for every name took
@@ -715,7 +715,7 @@ class CountryConverter:
 
         # Only check src when there are names, so an empty list still returns [].
         if src is not None and names:
-            src = self._validate_input_para(src, self.valid_class)
+            src = self._validate_input_para(src)
 
         for ind_names, current_name in enumerate(names):
             spec_name = excluder.split(current_name)[0] if excluder else current_name
@@ -910,14 +910,28 @@ class CountryConverter:
         mapping = pd.Series(converted, index=s_unique).to_dict()
 
         # every value of the series is in mapping, a missing value in the result
-        # is a missing value in the target classification (as in convert)
-        result = series.map(mapping)
+        # is a missing value in the target classification (as in convert).
+        # Categorical.map unpacks a single-element list mapped from NaN to a scalar.
+        to_map = series.astype("object") if enforce_list and isinstance(series.dtype, pd.CategoricalDtype) else series
+        result = to_map.map(mapping)
         if not_found is not None:
             # pandas 2 does not map the missing values of nullable dtypes
             # (Int64, Float64), these are not found as with other dtypes
             unmapped = series.isna().to_numpy() & result.isna().to_numpy()
             if unmapped.any():
-                result = result.astype("object").where(~unmapped, not_found)
+                result = result.astype("object")
+                if enforce_list:
+                    result = pd.Series(
+                        [
+                            [not_found] if is_unmapped else val
+                            for val, is_unmapped in zip(result, unmapped, strict=True)
+                        ],
+                        index=result.index,
+                        name=result.name,
+                        dtype="object",
+                    )
+                else:
+                    result = result.where(~unmapped, not_found)
         return result
 
     @property
@@ -1014,7 +1028,7 @@ class CountryConverter:
 
         return result
 
-    def _validate_input_para(self, para, column_names):
+    def _validate_input_para(self, para, column_names=None):
         """Convert the input classification para to the correct df column name.
 
         Parameters

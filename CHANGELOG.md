@@ -1,11 +1,19 @@
 # Changelog
 
-## 1.3.3_dev
+## 1.4 - 20261212
 
 ### Classifications
 
 - added IEA v2025 classification (#174)
 - added Factiva (Dow Jones) region codes, taken from Dow Jones' MIT-licensed factiva-analytics-python repository (#175, by belisards)
+
+### Performance
+
+- `convert` indexes the country data once per call instead of once per name (#177, by Simon van Lierde)
+- the default country data is read once per session, and classification shortcuts (e.g. `cc.EU28`, `cc.EU28as`) are built lazily on first access
+- `ISO2`, `ISO3`, numeric, and text columns (including name columns with diacritics such as `name_short` and `name_official`) use dictionary lookups kept between calls while the data is unchanged; the target column is indexed as a Series and column names are cached while unchanged
+- redundant leading `.*` prefixes are removed from country regexes (including top-level alternatives such as Taiwan and Italy) when compiling, eliminating quadratic backtracking on long strings
+- combined speedups over 1.3.2 with identical results: `CountryConverter()` initialization ~11× faster, single `convert` calls ~20× faster, regex matching ~23× faster, and batch `ISO2`/`ISO3`/`name_short` conversions hundreds to over 1,000× faster
 
 ### Fixes
 
@@ -31,7 +39,7 @@
 - README: the logging example silenced the root logger (and with that all warnings of the calling program); it now uses the `country_converter` logger (#178)
 - with `include_obsolete=True`, the obsolete countries without ISO2 code (Channel Islands, Tanganjika, Zanzibar) matched every ISO2 code (e.g. "DE" gave ['CHI', 'DEU', 'EAT', 'EAZ']), and ISO2 was missing in `valid_country_classifications`
 - `convert` with `src` set to a text classification cut the values at the first dot, so e.g. "St. Lucia" (name_short) or "Great Britain and N.I." (CC41) were not found and "St" matched six countries
-- `pandas_convert` gives a missing value (as `convert`) instead of the `not_found` value for countries without an entry in the target classification (e.g. China to OECD, Puerto Rico to BACI). Missing values in the series still give the `not_found` value, also for nullable dtypes (Int64, Float64) with pandas 2 and categorical series with `not_found=''` (which failed with a ValueError)
+- `pandas_convert` gives a missing value (as `convert`) instead of the `not_found` value for countries without an entry in the target classification (e.g. China to OECD, Puerto Rico to BACI). Missing values in the series still give the `not_found` value (also with `enforce_list=True`), including for nullable dtypes (Int64, Float64) and categorical series with `not_found=''` (which failed with a ValueError)
 - `convert` with `src` set to a classification matched the countries without a value in it for the names "nan" (e.g. "nan" with src="OECD" gave all non-OECD countries) or "<NA>" (UNcode), and the empty name in UNregion; this also applied to missing values in `pandas_convert` with `src` set. Missing values and empty strings in the data now match no name
 - `convert` with `src` set to a column with NumPy floats in an object column (e.g. added data) compares the numbers without decimals, as for float columns
 - `get_correspondence_dict` failed for the same classification as classA and classB, and with `replace_nan` for a numeric classA with pandas 3
@@ -42,7 +50,6 @@
 
 ### Development
 
-- `convert` indexes the country data once per call instead of once per name, which makes long conversions several times faster, with identical results (#177, by Simon van Lierde)
 - set minimum python version to 3.10
 - added CI tests for python 3.14 and 3.15
 - require jupyterlab 4 for development (jupyterlab 3 does not install on newer Pythons)
@@ -52,8 +59,6 @@
 - documentation: fixed broken links (build badge, UN members, Eurostat glossary), typos, wrong defaults in docstrings, added EURO to the list of classifications, removed stale references in AGENTS.md and CONTRIBUTING.md, removed commented-out code
 - CI: updated GitHub actions to Node 24 versions; the PyPI release workflow checks that the release tag matches the package version
 - documentation: the regular expressions match country names anywhere in the string and are not meant for city names or free text (#144); `convert` from an aggregated classification gives one entry per country (#153, #168); `pandas_convert` returns the series unchanged if `src` and `to` are the same (#163)
-- performance: the default country data is read once per session, the classification shortcuts (e.g. `cc.EU28`) are built on first access, ISO2 codes and other codes are looked up in dictionaries, and lookups are kept between calls while the data is unchanged. `CountryConverter()` and `coco.convert` are about 14 times faster, converting 10,000 ISO2/ISO3 codes 15 to 70 times, and regex matching about 2.5 times (the leading ".*" of some regexes is removed when compiling), with identical results
-- performance: single `convert` calls are about 8 times faster (the target column is taken as a Series and the column names are kept while the columns are unchanged), name columns with diacritics (`src='name_short'`/`'name_official'`) use the dictionary lookup (about 15 times faster), and a leading ".*" is also removed from the alternatives of a regex (e.g. Taiwan, Italy), which halves the time for long strings, with identical results
 - tests: fixed assertions which always passed (EU group sizes, classification shortcuts, iterable inputs, single regex matches); added tests for IEA_v2025, `valid_country_classifications` and `restrict`
 - mypy runs without errors (`ignore_missing_imports`); environment.yml lists ruff and poethepoet instead of black and isort; the PyPI release workflow runs when a release is published (not when a draft is created)
 

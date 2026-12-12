@@ -1563,6 +1563,12 @@ def test_pandas_convert_nullable_missing_input():
     ]:
         assert cc.pandas_convert(series, to="ISO3").tolist() == ["AUT", "not found", "DEU"]
         assert cc.pandas_convert(series, to="ISO3", not_found="").tolist() == ["AUT", "", "DEU"]
+        assert cc.pandas_convert(series, to="ISO3", enforce_list=True).tolist() == [["AUT"], ["not found"], ["DEU"]]
+        assert cc.pandas_convert(series, to="ISO3", not_found="", enforce_list=True).tolist() == [
+            ["AUT"],
+            [""],
+            ["DEU"],
+        ]
         assert cc.pandas_convert(series, to="OECD").tolist() == [1961, "not found", 1961]
 
 
