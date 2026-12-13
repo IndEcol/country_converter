@@ -33,3 +33,7 @@ Gbadolite
 GBP
 UKGB
 GBNI
+
+# Region names found in the Energy Institute Statistical Review of World Energy
+Southern Africa
+Other Southern Africa
