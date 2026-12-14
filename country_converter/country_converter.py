@@ -686,12 +686,18 @@ class CountryConverter:
             exclude_prefix = DEFAULT_EXCLUDE_PREFIX
         excluder = re.compile("|".join(exclude_prefix)) if exclude_prefix else None
 
+        def _as_code(n):
+            # float columns from CSV/pandas hold codes such as 2.0
+            is_float = isinstance(n, (float, np.floating))
+            return int(n) if is_float and float(n).is_integer() else n
+
+        names = _as_code(names)
         if not isinstance(names, (str, int, np.integer)):
             try:
                 names = list(names)
             except TypeError as e:
                 raise TypeError("Input names must be coercible to list") from e
-            names = [str(n) for n in names]
+            names = [str(_as_code(n)) for n in names]
         else:
             names = [str(names)]
 

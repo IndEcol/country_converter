@@ -5,6 +5,7 @@
 ### Fixes
 
 - "Southern Africa" and "Other Southern Africa" (region names, e.g. in the Energy Institute Statistical Review of World Energy) no longer match South Africa. "South Africa", "S. Africa", "Republic of South Africa" and "Southern African Customs Union" still do
+- `convert` and `pandas_convert` accept integer-valued float codes such as `2.0`, which pandas produces for code columns with missing values. Before, a scalar raised `TypeError` and floats in a list did not match (#191)
 
 ## 1.4 - 20261212
 
