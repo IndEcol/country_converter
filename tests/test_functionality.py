@@ -1622,6 +1622,35 @@ def test_numpy_integer_input():
     assert cc.convert(np.int32(40), to="ISO2") == "AT"
 
 
+@pytest.mark.parametrize(
+    "names,src,expected",
+    [
+        (2.0, "GWcode", "USA"),
+        (np.float64(2.0), "GWcode", "USA"),
+        ([700.0, 2.0], "GWcode", ["AFG", "USA"]),
+        (40.0, "UNcode", "AUT"),
+        (np.float32(40.0), "UNcode", "AUT"),
+    ],
+)
+def test_float_numeric_input(names, src, expected):
+    """Float codes match float/int classification columns (e.g. from CSV)."""
+    cc = coco.CountryConverter()
+    assert cc.convert(names, src=src, to="ISO3") == expected
+
+
+def test_float_oecd_year_input():
+    """Float membership years match the OECD float column."""
+    cc = coco.CountryConverter()
+    assert cc.convert(1961.0, src="OECD", to="ISO3") == cc.convert(1961, src="OECD", to="ISO3")
+
+
+def test_pandas_convert_float_codes():
+    """pandas_convert maps float Series from numeric classifications."""
+    cc = coco.CountryConverter()
+    result = cc.pandas_convert(pd.Series([2.0, 700.0]), src="GWcode", to="ISO3")
+    assert result.tolist() == ["USA", "AFG"]
+
+
 def test_agg_conc_empty():
     """agg_conc with an empty list of countries."""
     assert coco.agg_conc([], ["EU"], as_dataframe=False) == OrderedDict()
