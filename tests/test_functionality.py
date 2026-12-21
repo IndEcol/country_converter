@@ -1015,6 +1015,49 @@ def test_Factiva():
     assert cc.convert(["FIN", "USA", "TANZA"], src="Factiva", to="ISO3") == ["FIN", "USA", "TZA"]
 
 
+# no WHO region in the WHO Global Health Observatory (not listed there, or listed without a region)
+WHOREGION_EMPTY = {
+    "ALA", "ANT", "ATA", "ATF", "BA1", "BLM", "BVT", "CCK", "CHI", "CXR", "EAT", "EAZ", "ESH", "GGY", "HKG",
+    "HMD", "IOT", "JEY", "MAC", "MAF", "NFK", "PCN", "SGS", "SJM", "SUN", "TWN", "UMI", "VAT", "XKX",
+}  # fmt: skip
+
+
+def test_WHOregion():
+    """Test WHO regions (WHO Global Health Observatory)."""
+    cc = coco.CountryConverter()
+    assert cc.convert(["IND", "EGY", "NGA", "BRA", "JPN", "DEU"], to="WHOregion") == [
+        "SEAR",
+        "EMR",
+        "AFR",
+        "AMR",
+        "WPR",
+        "EUR",
+    ]
+    # Central Asia, Israel and Türkiye are in the European Region
+    assert cc.convert(["KAZ", "KGZ", "TJK", "TKM", "UZB", "ISR", "TUR"], to="WHOregion") == ["EUR"] * 7
+    # Indonesia has been in the Western Pacific Region since 2025 (WHA78.25)
+    assert cc.convert("Indonesia", to="WHOregion") == "WPR"
+    assert cc.convert(["Sudan", "South Sudan", "Somalia", "Morocco"], to="WHOregion") == ["EMR", "AFR", "EMR", "EMR"]
+    assert pd.isna(cc.convert("Taiwan", to="WHOregion"))
+    assert pd.isna(cc.convert("Kosovo", to="WHOregion"))
+
+    data = coco.CountryConverter(include_obsolete=True).data.set_index("ISO3")
+    assert set(data.WHOregion.dropna()) == {"AFR", "AMR", "EMR", "EUR", "SEAR", "WPR"}
+    assert set(data.index[data.WHOregion.isna()]) == WHOREGION_EMPTY
+    # the 194 Member States in WHO's reference country list (REF_COUNTRY, retrieved 2026-12-21):
+    # the UN members except Liechtenstein, plus the Cook Islands and Niue
+    members = set(data.index[data.UNmember.notna() & data.obsolete.isna()]) - {"LIE"} | {"COK", "NIU"}
+    assert len(members) == 194
+    assert data.loc[sorted(members), "WHOregion"].value_counts().to_dict() == {
+        "EUR": 53,
+        "AFR": 47,
+        "AMR": 35,
+        "WPR": 28,
+        "EMR": 21,
+        "SEAR": 10,
+    }
+
+
 def test_GWcode():
     """Test Gleditsch and Ward country codes."""
     cc = coco.CountryConverter()

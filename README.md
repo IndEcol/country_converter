@@ -448,6 +448,7 @@ Data sources below for further information):
 45. [IEA_v2025](https://www.iea.org/data-and-statistics/data-product/world-energy-balances#documentation) Country classification used in IEA World Extended Energy Balances for v2025 of the dataset.
 46. [EURO](https://en.wikipedia.org/wiki/Euro_area) - Euro area membership (year of euro adoption)
 47. [Factiva](https://github.com/dowjones/factiva-analytics-python/tree/main/src/factiva/analytics/common) - Dow Jones Factiva region codes for countries (see Data sources below)
+48. [WHOregion](https://www.who.int/about/who-we-are/regional-offices) - WHO regions (AFR, AMR, SEAR, EUR, EMR, WPR) as given in the WHO Global Health Observatory (see Data sources below)
 
 Coco contains official recognised codes as well as non-standard codes
 for disputed or dissolved countries. To restrict the set to only the
@@ -530,6 +531,26 @@ repository, which is published under the
 Countries and territories without a code in these files are left empty.
 Factiva and Dow Jones are trademarks of Dow Jones & Company, Inc.; coco is
 not affiliated with or endorsed by Dow Jones.
+
+The WHO regions are the region codes (field ParentCode) of the COUNTRY
+dimension of the [WHO Global Health Observatory (GHO) OData
+API](https://www.who.int/data/gho/info/gho-odata-api)
+(https://ghoapi.azureedge.net/api/DIMENSION/COUNTRY/DimensionValues),
+retrieved on 2026-12-21. WHO's reference country list
+([REF_COUNTRY](https://xmart-api-public.who.int/REFMART/REF_COUNTRY),
+retrieved on the same day) marks 194 countries as WHO Member States, and
+for all of them it gives the same WHO region as the GHO. Indonesia has
+been part of the Western Pacific Region since [resolution
+WHA78.25](https://apps.who.int/gb/ebwha/pdf_files/WHA78/A78_R25-en.pdf) of
+27 May 2025. Countries and territories without a region in the GHO (e.g.
+Taiwan, Kosovo, Hong Kong, Macao, the Holy See and Western Sahara) are left
+empty. WHO's terms of use for data published on
+[www.who.int](https://www.who.int/about/policies/publishing/data-policy/terms-and-conditions)
+and on
+[data.who.int](https://data.who.int/redirect-pages/footer/learn-more/terms-and-conditions)
+ask for attribution to WHO and do not allow users to state or imply that
+WHO endorses their use of the data; coco is not affiliated with or endorsed
+by WHO.
 
 ## Communication, issues, bugs and enhancements
 
