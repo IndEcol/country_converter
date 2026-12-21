@@ -726,6 +726,14 @@ def test_Schengen_output():
         assert non_member not in schengen
 
 
+def test_CIS_output():
+    """Test CIS membership (as by 2019, excl. Turkmenistan)."""
+    cc = coco.CountryConverter()
+    cis = sorted(cc.CISas("ISO3").ISO3)
+    assert cis == ["ARM", "AZE", "BLR", "KAZ", "KGZ", "MDA", "RUS", "TJK", "UZB"]
+    assert cc.convert("Kyrgyzstan", to="CIS") == "CIS"
+
+
 def test_coe_conversion():
     """Test Council of Europe membership conversion for non-EU members."""
     cc = coco.CountryConverter()
