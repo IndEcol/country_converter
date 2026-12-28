@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Classifications
+
+- added the African Union regions (AUregion), as listed on au.int (#193)
+
 ### Fixes
 
 - "Southern Africa" and "Other Southern Africa" (region names, e.g. in the Energy Institute Statistical Review of World Energy) no longer match South Africa. "South Africa", "S. Africa", "Republic of South Africa" and "Southern African Customs Union" still do
