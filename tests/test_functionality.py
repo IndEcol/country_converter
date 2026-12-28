@@ -963,6 +963,10 @@ def test_DAC_number_codes():
     assert 301 == cc.convert("CAN", to="DACcode")
     assert 347 == cc.convert("GTM", to="DACcode")
     assert 854 == cc.convert("VUT", to="DACcode")
+    # 880 is Samoa, American Samoa has no DAC code
+    assert 880 == cc.convert("WSM", to="DACcode")
+    assert "WSM" == cc.convert(880, src="DACcode", to="ISO3")
+    assert pd.isna(cc.convert("ASM", to="DACcode"))
 
 
 def test_ccTLD():
