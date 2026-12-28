@@ -5,6 +5,7 @@
 ### Fixes
 
 - "Southern Africa" and "Other Southern Africa" (region names, e.g. in the Energy Institute Statistical Review of World Energy) no longer match South Africa. "South Africa", "S. Africa", "Republic of South Africa" and "Southern African Customs Union" still do
+- DACcode: 880 is assigned to Samoa (was American Samoa, which has no code in the OECD DAC list)
 
 ## 1.4 - 20261212
 
