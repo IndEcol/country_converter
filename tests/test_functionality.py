@@ -1015,6 +1015,32 @@ def test_Factiva():
     assert cc.convert(["FIN", "USA", "TANZA"], src="Factiva", to="ISO3") == ["FIN", "USA", "TZA"]
 
 
+def test_AUregion():
+    """Test African Union regions of the 55 AU Member States."""
+    cc = coco.CountryConverter()
+    # these differ from the UN geoscheme (UNregion)
+    assert cc.convert("Mauritania", to="AUregion") == "Northern Africa"
+    assert cc.convert("Angola", to="AUregion") == "Southern Africa"
+    assert cc.convert("Burundi", to="AUregion") == "Central Africa"
+    assert cc.convert("Sudan", to="AUregion") == "Eastern Africa"
+    assert cc.convert("Western Sahara", to="AUregion") == "Northern Africa"
+    # not AU Member States: left empty
+    assert pd.isna(cc.convert("Réunion", to="AUregion"))
+    assert pd.isna(cc.convert("France", to="AUregion"))
+    # members per region as listed on au.int, also with obsolete countries included
+    for include_obsolete in (False, True):
+        data = coco.CountryConverter(include_obsolete=include_obsolete).data
+        members = data[data.AUregion.fillna("") != ""]
+        assert members.AUregion.value_counts().to_dict() == {
+            "Central Africa": 9,
+            "Eastern Africa": 14,
+            "Northern Africa": 7,
+            "Southern Africa": 10,
+            "Western Africa": 15,
+        }
+        assert (members.continent == "Africa").all()
+
+
 def test_GWcode():
     """Test Gleditsch and Ward country codes."""
     cc = coco.CountryConverter()

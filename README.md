@@ -448,6 +448,7 @@ Data sources below for further information):
 45. [IEA_v2025](https://www.iea.org/data-and-statistics/data-product/world-energy-balances#documentation) Country classification used in IEA World Extended Energy Balances for v2025 of the dataset.
 46. [EURO](https://en.wikipedia.org/wiki/Euro_area) - Euro area membership (year of euro adoption)
 47. [Factiva](https://github.com/dowjones/factiva-analytics-python/tree/main/src/factiva/analytics/common) - Dow Jones Factiva region codes for countries (see Data sources below)
+48. [AUregion](https://au.int/en/member_states/countryprofiles2) - African Union geographic regions of the 55 AU Member States (see Data sources below)
 
 Coco contains official recognised codes as well as non-standard codes
 for disputed or dissolved countries. To restrict the set to only the
@@ -530,6 +531,14 @@ repository, which is published under the
 Countries and territories without a code in these files are left empty.
 Factiva and Dow Jones are trademarks of Dow Jones & Company, Inc.; coco is
 not affiliated with or endorsed by Dow Jones.
+
+The African Union regions (AUregion: Central, Eastern, Northern, Southern and
+Western Africa) follow the [list of Member States on
+au.int](https://au.int/en/member_states/countryprofiles2), retrieved on
+2026-12-28. They differ from the UN geoscheme (UNregion) for several countries,
+e.g. Mauritania is in Northern Africa and Angola in Southern Africa. The Member
+State listed there as Sahrawi Arab Democratic Republic is given on the Western
+Sahara row. All other countries and territories are left empty.
 
 ## Communication, issues, bugs and enhancements
 
