@@ -5,6 +5,7 @@
 ### Fixes
 
 - "Southern Africa" and "Other Southern Africa" (region names, e.g. in the Energy Institute Statistical Review of World Energy) no longer match South Africa. "South Africa", "S. Africa", "Republic of South Africa" and "Southern African Customs Union" still do
+- FIFA: added TAH for French Polynesia (Tahiti is a FIFA member; the cell was empty)
 
 ## 1.4 - 20261212
 
