@@ -925,6 +925,13 @@ def test_non_matching():
             assert not_found_indicator == coco.convert(reg_name, src="regex", to="ISO3", not_found=not_found_indicator)
 
 
+def test_middle_east_is_not_east_pakistan():
+    """Test the World Bank region name with "Middle East" and Pakistan."""
+    cc = coco.CountryConverter()
+    region = "Middle East, North Africa, Afghanistan & Pakistan"
+    assert cc.convert(region, to="ISO3") == ["AFG", "PAK"]
+
+
 def test_exio_three_letter():
     """Test EXIO three-letter country codes."""
     converter = coco.CountryConverter()

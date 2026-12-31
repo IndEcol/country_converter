@@ -5,6 +5,8 @@
 ### Fixes
 
 - "Southern Africa" and "Other Southern Africa" (region names, e.g. in the Energy Institute Statistical Review of World Energy) no longer match South Africa. "South Africa", "S. Africa", "Republic of South Africa" and "Southern African Customs Union" still do
+- "Western Sub-Saharan Africa" (region name in the Global Burden of Disease data) no longer matches Western Sahara
+- Pakistan is only matched as Bangladesh if "East" is next to it ("East Pakistan", "Pakistan, East"). The World Bank region "Middle East, North Africa, Afghanistan & Pakistan" gave Bangladesh, as did "East and West Pakistan" in UN Comtrade
 
 ## 1.4 - 20261212
 
