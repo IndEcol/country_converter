@@ -6,6 +6,10 @@ American Samoa	American Samoa (US)
 Antigua and Barbuda	Antigua & Barbuda
 Aruba	aruba
 Bahamas	"Bahamas, The"
+Bangladesh	East Pakistan
+Bangladesh	"Pakistan, East"
+Bangladesh	"East Bengal, Pakistan"
+Bangladesh	East/Pakistan
 Bolivia	Bolivia (Plurinational State of)
 Bosnia and Herzegovina	Bosnia Herzegovina
 Bosnia and Herzegovina	Bosnia and herzegowina
@@ -100,6 +104,8 @@ Norfolk Island	Norfolk island
 Norfolk Island	Norfolk Isds
 Northern Mariana Islands	N. Mariana Isds
 Norway	"Norway, Svalbard and Jan Mayen"
+Pakistan	West Pakistan
+Pakistan	East and West Pakistan
 Palestine	State of Palestine
 Palestine	Occ. Palestinian Terr.
 Palestine	Occupied Palestinian Territory
@@ -172,6 +178,7 @@ United States Virgin Islands	US Virgin Isds
 Wallis and Futuna Islands	Wallis and Futuna islands
 Wallis and Futuna Islands	Wallis and Futuna Isds
 Western Sahara	Western Sahara
+Western Sahara	W. Sahara
 Yemen	Yemen
 Zanzibar	Tanzania: Zanzibar
 Zanzibar	United Republic of Tanzania: Zanzibar
