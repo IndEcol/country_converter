@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Classifications
+
+- Added World Bank regions and income groups for FY2027 (#89).
+
 ### Fixes
 
 - "Southern Africa" and "Other Southern Africa" (region names, e.g. in the Energy Institute Statistical Review of World Energy) no longer match South Africa. "South Africa", "S. Africa", "Republic of South Africa" and "Southern African Customs Union" still do
