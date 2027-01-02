@@ -448,6 +448,7 @@ Data sources below for further information):
 45. [IEA_v2025](https://www.iea.org/data-and-statistics/data-product/world-energy-balances#documentation) Country classification used in IEA World Extended Energy Balances for v2025 of the dataset.
 46. [EURO](https://en.wikipedia.org/wiki/Euro_area) - Euro area membership (year of euro adoption)
 47. [Factiva](https://github.com/dowjones/factiva-analytics-python/tree/main/src/factiva/analytics/common) - Dow Jones Factiva region codes for countries (see Data sources below)
+48. WBregion_FY2027 and WBincome_FY2027 - [World Bank regions and income groups](https://datahelpdesk.worldbank.org/knowledgebase/articles/906519-world-bank-country-and-lending-groups) for fiscal year 2027 (July 2026 to June 2027).
 
 Coco contains official recognised codes as well as non-standard codes
 for disputed or dissolved countries. To restrict the set to only the
@@ -530,6 +531,16 @@ repository, which is published under the
 Countries and territories without a code in these files are left empty.
 Factiva and Dow Jones are trademarks of Dow Jones & Company, Inc.; coco is
 not affiliated with or endorsed by Dow Jones.
+
+The World Bank: [Country and Lending Groups](https://datahelpdesk.worldbank.org/knowledgebase/articles/906519-world-bank-country-and-lending-groups),
+FY2027. The two World Bank columns match the **Region** and **Income group**
+of each economy in the [classification workbook](https://ddh-openapi.worldbank.org/resources/DR0095333/download)
+by its three-letter code. Regional totals are not included. The workbook
+lists the Channel Islands together: use `include_obsolete=True` to access
+coco's `CHI` row. Jersey and Guernsey have no separate classification.
+Please retain attribution to the World Bank when redistributing these data
+([data terms](https://data.worldbank.org/summary-terms-of-use);
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ## Communication, issues, bugs and enhancements
 

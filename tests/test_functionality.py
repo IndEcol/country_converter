@@ -689,6 +689,25 @@ def test_convert_wrong_classification():
         coco.convert("usa", src="abc")
 
 
+def test_world_bank_fy2027():
+    """Use economy-specific FY2027 classifications, not those of a parent country."""
+    cc = coco.CountryConverter()
+    assert cc.convert(["Armenia", "Pakistan"], to="WBregion_FY2027") == [
+        "Europe & Central Asia",
+        "Middle East, North Africa, Afghanistan & Pakistan",
+    ]
+    assert cc.convert(["Ethiopia", "Pakistan", "Armenia", "Taiwan"], to="WBincome_FY2027") == [
+        "Low income",
+        "Lower middle income",
+        "Upper middle income",
+        "High income",
+    ]
+    assert pd.isna(cc.convert("Jersey", to="WBincome_FY2027"))
+    all_rows = coco.CountryConverter(include_obsolete=True)
+    assert all_rows.convert("CHI", src="ISO3", to="WBincome_FY2027") == "High income"
+    assert len(all_rows.WBregion_FY2027) == len(all_rows.WBincome_FY2027) == 218
+
+
 def test_EU_output():
     """Test EU country group outputs."""
     cc = coco.CountryConverter()
